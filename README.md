@@ -1,0 +1,231 @@
+# CNA Review Skill
+
+A local skill for validating draft CVE JSON records before publication by a
+CVE Numbering Authority (CNA). Runs deterministic checks (schema validation,
+CNA Rules compliance, [cnascorecard.org](https://cnascorecard.org) scorecard
+coverage) and an optional local LLM review (prose critique, CWE/CAPEC
+suggestions, solution drafting, affected[] cross-check).
+
+All processing happens locally — no draft data leaves the host. The LLM
+review uses a local model server (Ollama) and private/internal metadata is
+stripped before the record is sent to the LLM.
+
+## Quick start
+
+### 1. Install Python dependencies
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+### 2. Install and start Ollama (local model server)
+
+```bash
+curl -fsSL https://ollama.com/install.sh | sh
+ollama pull qwen2.5:14b-instruct-q5_K_M
+ollama serve
+```
+
+> **Choosing a model — use the best model your hardware can run.**
+>
+> The quality of the LLM review (prose rewriting, CWE/CAPEC proposals,
+> solution drafting, affected[] cross-check) is directly tied to model size.
+> **Run the largest model that fits in your VRAM/RAM.** A stronger model
+> produces more accurate CWE suggestions, better description rewrites, and
+> fewer malformed edits that get dropped by post-edit validation.
+>
+> | Model | Size | Minimum hardware | Recommendation |
+> |-------|------|-------------------|----------------|
+> | `qwen2.5:14b-instruct-q5_K_M` | ~5.5 GB | 8 GB VRAM (e.g. RTX 3060 Ti) | **Default — best balance** |
+> | `qwen2.5:32b-instruct-q5_K_M` | ~13 GB | 16 GB VRAM (e.g. RTX 4080) | Better quality if you have the VRAM |
+> | `qwen2.5:7b-instruct-q6_K` | ~6 GB | 8 GB VRAM or 16 GB RAM (CPU) | **Last resort only — see warning below** |
+>
+> If you have more VRAM (24 GB+, e.g. RTX 3090/4090), consider pulling a
+> larger model for higher-quality reviews:
+> ```bash
+> ollama pull qwen2.5:32b-instruct-q5_K_M
+> export CNA_LLM_MODEL=qwen2.5:32b-instruct-q5_K_M
+> ```
+>
+> > **WARNING — 7B fallback model:** The 7B model (`qwen2.5:7b-instruct-q6_K`)
+> > is provided as a last resort for constrained hardware. Testing showed it
+> > **hallucinates vendor/product names** that don't exist in the input record,
+> > **fails to propose CWE or CAPEC IDs**, and **cannot draft solution text**.
+> > It also frequently fails to produce valid JSON on the first attempt,
+> > requiring a retry. If you must use the 7B model, **manually verify every
+> > suggestion in the report** before applying any edits from the
+> > `.reviewed.json` file. Do not trust its proposed edits without
+> > human review.
+
+### 3. Sync schemas and catalogs
+
+```bash
+cna-review --sync-schemas    # CVE schema + tag/CVSS sub-schemas
+cna-review --sync-cwe        # MITRE CWE catalog (1390+ entries)
+cna-review --sync-capec      # MITRE CAPEC catalog (690+ entries)
+```
+
+These are on-demand only. Normal review runs use cached local copies — no
+network required during review.
+
+### 4. Review a draft
+
+```bash
+cna-review path/to/draft.json
+```
+
+Output:
+- **Markdown report** to stdout (grouped by severity)
+- **`<draft>.review.json`** — structured findings (machine-readable, for CI)
+- **`<draft>.reviewed.json`** — draft with LLM-suggested edits applied (if any)
+
+Exit code: `0` = pass (no blocking issues), `1` = fail (blocking issues found).
+
+### 5. (Optional) Install the opencode skill
+
+```bash
+./scripts/install_skill.sh
+```
+
+This symlinks the skill into `~/.config/opencode/skill/cna-review/`. Restart
+opencode, then invoke from an opencode session:
+
+```
+/cna-review path/to/draft.json
+```
+
+## What it checks
+
+### BLOCKING (exit code 1)
+
+- **Schema violations** — validates the CNA container against the official
+  CVE JSON schema (5.x), including tag enums, CVSS vector patterns, and
+  version-range `oneOf` constraints.
+- **CNA Rules §5.1 required fields** — `providerMetadata`, `descriptions`
+  (with English entry), `affected`, `problemTypes`, `references`.
+- **Affected quality** — at least one version with `status=affected` or a
+  `defaultStatus` of `affected`.
+
+### INFO-scorecard (cnascorecard.org impact)
+
+- **Missing CVSS v3/v4 vector** — costs 15 pts (Severity & Impact)
+- **Missing CWE** or CWE not in catalog — costs 15 pts (Root Cause Analysis)
+- **Missing CPE** — costs 10 pts (Software Identification)
+- **No patch-tagged reference** — costs 10 pts (Patch Info)
+
+### INFO-usefulness
+
+- Missing: `title`, `datePublic`, `impacts`, `configurations`, `workarounds`,
+  `solutions`, `exploits`, `timeline`, `tags`, `affected.platforms`,
+  `affected.repo`, `affected.programFiles`, `affected.programRoutines`,
+  `affected.defaultStatus`, multi-language descriptions
+- Missing CAPEC in `taxonomyMappings`
+- Missing credits for `finder` or `remediation developer` roles
+- No advisory-source reference (`vendor-advisory`, `third-party-advisory`,
+  `issue-tracking`)
+
+### LLM review (local model)
+
+- Description prose critique against the CNA Rules template
+- Proposed CWE/CAPEC IDs (validated against MITRE catalogs)
+- Drafted solution text from `affected[]` data
+- `affected[]` cross-check vs description prose
+
+## Configuration
+
+| Environment variable | Default | Description |
+|---|---|---|
+| `CNA_LLM_BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible endpoint URL |
+| `CNA_LLM_MODEL` | `qwen2.5:14b-instruct-q5_K_M` | Model name |
+| `CNA_LLM_API_KEY` | `local` | API key for the LLM endpoint. Falls back to `OPENAI_API_KEY`, then `local` |
+| `CNA_LLM_TIMEOUT` | `300` | Request timeout in seconds |
+| `CNA_LLM_MAX_TOKENS` | `4096` | Max response tokens |
+
+## CLI flags
+
+```
+cna-review <file>              Review a draft CVE JSON file
+cna-review --verbose <file>    Show progress bar + per-stage timing on stderr
+cna-review --no-llm <file>     Skip LLM review (deterministic only)
+cna-review --debug <file>      Print LLM system/user prompts + raw responses to stderr
+cna-review --sync-schemas      Download latest CVE schema + sub-schemas
+cna-review --sync-cwe          Download latest CWE catalog from MITRE
+cna-review --sync-capec        Download latest CAPEC catalog from MITRE
+cna-review --version           Show version
+```
+
+### Piping output to a file
+
+The Markdown report is printed to stdout. You can pipe it directly to a file
+to produce a structured review document:
+
+```bash
+cna-review path/to/draft.json > review-report.md
+```
+
+All progress bars, log messages, and debug output go to stderr, so they
+won't contaminate the piped Markdown file. To capture only the report:
+
+```bash
+cna-review --verbose path/to/draft.json 2>review-progress.log > review-report.md
+```
+
+### Verbose mode
+
+Pass `--verbose` (or `-v`) to enable a tqdm progress bar on stderr showing
+which pipeline stage is running and how long each stage took. This also
+enables INFO-level logging — you'll see log lines like the LLM endpoint URL,
+response size, edit validation results, and dropped-edit warnings above the
+progress bar.
+
+Without `--verbose`, the tool is completely silent on stderr — only the
+Markdown report goes to stdout, and the exit code signals pass/fail. This
+makes it safe for CI pipelines where stderr noise is undesirable.
+
+Example verbose output (end of run):
+```
+Done:  |██████████| 14/14 [02:12<00:00]
+
+Stage timings:
+  Load                         0.00s
+  Schema validation            0.00s
+  ...
+  LLM review                 132.11s
+  ...
+  Total                      132.12s
+```
+
+### Debug mode
+
+Pass `--debug` to print the full LLM system prompt, user prompt, and raw
+response(s) to stderr. This is useful for diagnosing why the LLM proposed
+certain edits or why parsing failed. Combine with `--verbose` for full
+visibility:
+
+```bash
+cna-review --verbose --debug path/to/draft.json 2>debug.log > review-report.md
+```
+
+## Input format
+
+The tool accepts either:
+- A **full CVE record envelope** (`{dataType, dataVersion, cveMetadata, containers: {cna: {...}}}`)
+- A **bare CNA container** (`{providerMetadata, descriptions, affected, ...}`)
+
+Autodetection is automatic.
+
+## Privacy
+
+Before sending the record to the LLM, the following fields are stripped:
+- `providerMetadata`
+- `dateAssigned`
+- `datePublic`
+- `source`
+- Top-level `x_*` extension keys
+
+All vulnerability content (descriptions, affected, problemTypes, references,
+metrics, solutions, credits, taxonomyMappings, etc.) is preserved for the
+LLM review. The `.reviewed.json` output re-injects the private metadata
+verbatim from the original draft.

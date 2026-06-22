@@ -1,0 +1,35 @@
+{
+    "providerMetadata": {
+        "orgId": "00000000-0000-4000-8000-000000000000"
+    },
+    "descriptions": [
+        {
+            "lang": "en",
+            "value": "A test description."
+        }
+    ],
+    "affected": [
+        {
+            "vendor": "TestCo",
+            "product": "TestApp",
+            "versions": [
+                {
+                    "version": "1.0",
+                    "status": "affected"
+                }
+            ]
+        }
+    ],
+    "problemTypes": [
+        {
+            "descriptions": [
+                {
+                    "lang": "en",
+                    "description": "CWE-79",
+                    "cweId": "CWE-79",
+                    "type": "CWE"
+                }
+            ]
+        }
+    ]
+}

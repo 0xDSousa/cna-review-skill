@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cna-review"
+version = "0.1.0"
+description = "Local skill to validate a draft CVE JSON record before publication by a CNA"
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.10"
+dependencies = [
+    "jsonschema>=4.21.0",
+    "requests>=2.31.0",
+    "openai>=1.30.0",
+    "tqdm>=4.66.0",
+    "pydantic>=2.5.0",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+]
+
+[project.scripts]
+cna-review = "cna_review.__main__:cli"
+
+[tool.setuptools]
+packages = ["core", "cna_review", "scripts"]

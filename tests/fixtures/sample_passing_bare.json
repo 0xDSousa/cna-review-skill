@@ -1,0 +1,96 @@
+{
+    "providerMetadata": {
+        "orgId": "00000000-0000-4000-8000-000000000000",
+        "shortName": "test-cna",
+        "dateUpdated": "2024-06-01T12:00:00.000Z"
+    },
+    "dateAssigned": "2024-01-01T00:00:00.000Z",
+    "datePublic": "2024-05-15T00:00:00.000Z",
+    "title": "SQL injection in TestApp login endpoint",
+    "descriptions": [
+        {
+            "lang": "en",
+            "value": "An SQL injection vulnerability in the login endpoint of TestCo TestApp 1.0 allows a remote attacker to execute arbitrary SQL commands via a crafted username parameter."
+        }
+    ],
+    "affected": [
+        {
+            "vendor": "TestCo",
+            "product": "TestApp",
+            "versions": [
+                {
+                    "version": "1.0",
+                    "status": "affected",
+                    "versionType": "semver",
+                    "lessThan": "1.1"
+                }
+            ],
+            "defaultStatus": "unaffected"
+        }
+    ],
+    "problemTypes": [
+        {
+            "descriptions": [
+                {
+                    "lang": "en",
+                    "description": "CWE-89: SQL Injection",
+                    "cweId": "CWE-89",
+                    "type": "CWE"
+                }
+            ]
+        }
+    ],
+    "references": [
+        {
+            "url": "https://example.com/advisory/testapp-sql-injection",
+            "name": "TestApp SQL Injection Advisory",
+            "tags": ["vendor-advisory"]
+        },
+        {
+            "url": "https://example.com/patches/testapp-1.1",
+            "name": "TestApp 1.1 Patch",
+            "tags": ["patch"]
+        }
+    ],
+    "metrics": [
+        {
+            "cvssV3_1": {
+                "version": "3.1",
+                "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                "baseScore": 9.8,
+                "baseSeverity": "CRITICAL"
+            }
+        }
+    ],
+    "solutions": [
+        {
+            "lang": "en",
+            "value": "Upgrade TestCo TestApp to version 1.1 or later."
+        }
+    ],
+    "credits": [
+        {
+            "lang": "en",
+            "value": "Jane Doe discovered the vulnerability.",
+            "type": "finder"
+        },
+        {
+            "lang": "en",
+            "value": "John Smith developed the fix.",
+            "type": "remediation developer"
+        }
+    ],
+    "taxonomyMappings": [
+        {
+            "taxonomyName": "CAPEC",
+            "taxonomyVersion": "3.9",
+            "taxonomyRelations": [
+                {
+                    "taxonomyId": "CAPEC-66",
+                    "relationshipName": "relies-on",
+                    "relationshipValue": "CVE-2024-12345"
+                }
+            ]
+        }
+    ]
+}
