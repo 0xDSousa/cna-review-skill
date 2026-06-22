@@ -2,10 +2,10 @@ import pytest
 from pydantic import ValidationError
 
 from core.finding import (
-    Finding,
     SEVERITY_BLOCKING,
     SEVERITY_INFO_SCORECARD,
     SEVERITY_INFO_USEFULNESS,
+    Finding,
     format_json_path,
 )
 
@@ -107,10 +107,16 @@ class TestToDict:
         )
         d = f.to_dict()
         assert set(d.keys()) == {
-            "severity", "category", "field", "message", "suggested_fix"
+            "severity",
+            "category",
+            "field",
+            "message",
+            "suggested_fix",
+            "kind",
         }
         assert d["severity"] == SEVERITY_BLOCKING
         assert d["suggested_fix"] == "Add references"
+        assert d["kind"] == "blocking"
 
     def test_suggested_fix_none_in_dict(self):
         d = Finding().to_dict()
@@ -132,6 +138,43 @@ class TestEquality:
         f1 = Finding(SEVERITY_BLOCKING, "c", "f", "m")
         f2 = Finding(SEVERITY_INFO_USEFULNESS, "c", "f", "m")
         assert f1 != f2
+
+
+class TestKind:
+    """kind is the explicit classification field. It defaults from severity
+    but producers can override it (e.g. to KIND_FILL_IN)."""
+
+    def test_blocking_severity_defaults_to_blocking_kind(self):
+        assert Finding(severity=SEVERITY_BLOCKING).kind == "blocking"
+
+    def test_scorecard_severity_defaults_to_scorecard_kind(self):
+        assert Finding(severity=SEVERITY_INFO_SCORECARD).kind == "scorecard"
+
+    def test_usefulness_severity_defaults_to_usefulness_kind(self):
+        assert Finding(severity=SEVERITY_INFO_USEFULNESS).kind == "usefulness"
+
+    def test_default_finding_kind(self):
+        # Default severity is SEVERITY_INFO_USEFULNESS
+        assert Finding().kind == "usefulness"
+
+    def test_kind_can_be_overridden_to_fill_in(self):
+        f = Finding(severity=SEVERITY_INFO_USEFULNESS, kind="fill_in")
+        assert f.kind == "fill_in"
+
+    def test_kind_can_be_overridden_to_blocking(self):
+        # Even if severity is usefulness, kind can be set explicitly
+        f = Finding(severity=SEVERITY_INFO_USEFULNESS, kind="blocking")
+        assert f.kind == "blocking"
+
+    def test_kind_round_trips_in_to_dict(self):
+        f = Finding(severity=SEVERITY_INFO_USEFULNESS, kind="fill_in")
+        d = f.to_dict()
+        assert d["kind"] == "fill_in"
+
+    def test_unknown_severity_falls_back_to_usefulness(self):
+        # Defensive: a severity we don't recognize defaults to usefulness kind
+        f = Finding(severity="WEIRD")
+        assert f.kind == "usefulness"
 
 
 class TestFormatJsonPath:

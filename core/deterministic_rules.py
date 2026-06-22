@@ -1,25 +1,33 @@
 import re
+from collections.abc import Callable
 
 from core.finding import (
-    Finding,
+    KIND_FILL_IN,
     SEVERITY_BLOCKING,
     SEVERITY_INFO_USEFULNESS,
+    Finding,
 )
+
+# Sub-check registry: each entry is a callable taking the CNA container dict
+# and returning a list of Finding objects. check() iterates this list. Add a
+# new CNA-Rules sub-check by defining it and appending a reference here.
+_SUBCHECKS: list[Callable[[dict], list[Finding]]] = []
 
 
 def check(cna_container: dict) -> list[Finding]:
-    findings = []
+    """Run all CNA Rules sub-checks against the CNA container.
 
-    findings.extend(_check_problem_types(cna_container))
-    findings.extend(_check_affected_quality(cna_container))
-    findings.extend(_check_usefulness_fields(cna_container))
-    findings.extend(_check_supporting_media_duplication(cna_container))
-    findings.extend(_check_source_unknown(cna_container))
-
+    Iterates the _SUBCHECKS registry, calling each sub-check function
+    and aggregating findings.
+    """
+    findings: list[Finding] = []
+    for fn in _SUBCHECKS:
+        findings.extend(fn(cna_container))
     return findings
 
 
 def _check_problem_types(cna_container: dict) -> list[Finding]:
+    """Verify problemTypes[] exists and contains at least one entry (CNA Rules §5.1)."""
     problem_types = cna_container.get("problemTypes")
     if not problem_types:
         return [
@@ -38,6 +46,7 @@ def _check_problem_types(cna_container: dict) -> list[Finding]:
 
 
 def _check_affected_quality(cna_container: dict) -> list[Finding]:
+    """Verify at least one affected version has status 'affected' or defaultStatus is 'affected'."""
     affected = cna_container.get("affected", [])
     has_affected_version = False
     for product in affected:
@@ -75,7 +84,6 @@ def _check_affected_quality(cna_container: dict) -> list[Finding]:
 
 _USEFULNESS_TOP_LEVEL = [
     "title",
-    "datePublic",
     "impacts",
     "configurations",
     "workarounds",
@@ -95,6 +103,12 @@ _USEFULNESS_AFFECTED = [
 
 
 def _check_usefulness_fields(cna_container: dict) -> list[Finding]:
+    """Check for missing recommended fields (title, impacts, configurations, etc.).
+
+    Also checks affected[] sub-fields (platforms, repo, programFiles) and
+    whether multi-language descriptions are present. Findings for missing
+    fields are tagged kind=KIND_FILL_IN.
+    """
     findings: list[Finding] = []
 
     for field in _USEFULNESS_TOP_LEVEL:
@@ -107,15 +121,13 @@ def _check_usefulness_fields(cna_container: dict) -> list[Finding]:
                     field=field,
                     message=f"Field '{field}' is not populated.",
                     suggested_fix=f"Consider adding '{field}' if the information is available.",
+                    kind=KIND_FILL_IN,
                 )
             )
 
     affected = cna_container.get("affected", [])
     for field in _USEFULNESS_AFFECTED:
-        any_product_has_it = any(
-            isinstance(p, dict) and p.get(field)
-            for p in affected
-        )
+        any_product_has_it = any(isinstance(p, dict) and p.get(field) for p in affected)
         if not any_product_has_it:
             findings.append(
                 Finding(
@@ -124,6 +136,7 @@ def _check_usefulness_fields(cna_container: dict) -> list[Finding]:
                     field=f"affected.{field}",
                     message=f"No affected[] entry has '{field}' populated.",
                     suggested_fix=f"Consider adding '{field}' to affected[] entries if applicable.",
+                    kind=KIND_FILL_IN,
                 )
             )
 
@@ -140,6 +153,7 @@ def _check_usefulness_fields(cna_container: dict) -> list[Finding]:
                 field="descriptions",
                 message="No language descriptions found with a 'lang' field.",
                 suggested_fix="Ensure each description entry has a 'lang' field set.",
+                kind=KIND_FILL_IN,
             )
         )
     elif len(languages) == 1:
@@ -150,6 +164,7 @@ def _check_usefulness_fields(cna_container: dict) -> list[Finding]:
                 field="descriptions",
                 message="Only one language description found. Multi-language descriptions improve accessibility.",
                 suggested_fix="Consider adding translated descriptions for non-English-speaking defenders.",
+                kind=KIND_FILL_IN,
             )
         )
 
@@ -160,10 +175,12 @@ _HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
 
 
 def _strip_html(text: str) -> str:
+    """Remove HTML tags from text, returning the plain-text content."""
     return _HTML_TAG_PATTERN.sub("", text).strip()
 
 
 def _check_supporting_media_duplication(cna_container: dict) -> list[Finding]:
+    """Flag supportingMedia entries whose content is identical to the plain-text description value."""
     findings: list[Finding] = []
     descriptions = cna_container.get("descriptions", [])
     if not isinstance(descriptions, list):
@@ -215,14 +232,30 @@ def _check_supporting_media_duplication(cna_container: dict) -> list[Finding]:
     return findings
 
 
+def _contains_unknown_placeholder(value) -> bool:
+    """Recursively check whether any string value equals 'UNKNOWN' (case-insensitive).
+
+    Walks dicts, lists, and scalars. Only exact string equality is flagged so
+    legitimate values containing the substring 'unknown' (e.g. a researcher
+    named 'Unknown Smith') are not false-positive.
+    """
+    if isinstance(value, str):
+        return value.strip().upper() == "UNKNOWN"
+    if isinstance(value, dict):
+        return any(_contains_unknown_placeholder(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_contains_unknown_placeholder(item) for item in value)
+    return False
+
+
 def _check_source_unknown(cna_container: dict) -> list[Finding]:
+    """Flag the 'source' field if it contains the placeholder 'UNKNOWN'."""
     findings: list[Finding] = []
     source = cna_container.get("source")
     if not source or not isinstance(source, dict):
         return findings
 
-    source_str = str(source).upper()
-    if "UNKNOWN" in source_str:
+    if _contains_unknown_placeholder(source):
         findings.append(
             Finding(
                 severity=SEVERITY_INFO_USEFULNESS,
@@ -242,3 +275,48 @@ def _check_source_unknown(cna_container: dict) -> list[Finding]:
         )
 
     return findings
+
+
+def _check_date_public_hint(cna_container: dict) -> list[Finding]:
+    """Emit a non-blocking hint if datePublic is present.
+
+    Per domain decision: datePublic is NOT scored for usefulness (it's
+    stripped by privacy.strip before LLM review and not in
+    _USEFULNESS_TOP_LEVEL). However, if present in the original record,
+    it may be superseded by the CVE publication date when the CNA pushes
+    the record from the tool. This hint alerts the reviewer to verify.
+    """
+    date_public = cna_container.get("datePublic")
+    if not date_public:
+        return []
+    return [
+        Finding(
+            severity=SEVERITY_INFO_USEFULNESS,
+            category="usefulness",
+            field="datePublic",
+            message=(
+                f"datePublic is set to '{date_public}'. This value may be "
+                f"superseded by the CVE publication date when the record is "
+                f"published from the tool."
+            ),
+            suggested_fix=(
+                "Verify the datePublic value matches the intended publication "
+                "date, or remove it if the publication date will be set "
+                "automatically."
+            ),
+        )
+    ]
+
+
+# Populate the sub-check registry. Defined at module load after all _check_*
+# functions exist. To add a sub-check: define the function and append it here.
+_SUBCHECKS.extend(
+    [
+        _check_problem_types,
+        _check_affected_quality,
+        _check_usefulness_fields,
+        _check_supporting_media_duplication,
+        _check_source_unknown,
+        _check_date_public_hint,
+    ]
+)

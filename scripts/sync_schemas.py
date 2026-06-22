@@ -1,4 +1,5 @@
 import os
+
 import requests
 
 _BASE_URL = "https://raw.githubusercontent.com/CVEProject/cve-schema/main/schema"

@@ -1,12 +1,15 @@
-import re
-
-from core.finding import Finding, SEVERITY_INFO_USEFULNESS
 from core.catalogs import capec_exists, capec_lookup
-
-_CAPEC_PATTERN = re.compile(r"CAPEC-\d+", re.IGNORECASE)
+from core.finding import SEVERITY_INFO_USEFULNESS, Finding
+from core.patterns import CAPEC_PATTERN as _CAPEC_PATTERN
 
 
 def check(cna_container: dict) -> list[Finding]:
+    """Check CAPEC entries in impacts[] for validity and description quality.
+
+    Verifies that each capecId exists in the CAPEC catalog and that the
+    accompanying description mentions the CAPEC's canonical name. Emits
+    a finding encouraging CAPEC addition if no impacts[] entries are found.
+    """
     impacts = cna_container.get("impacts", [])
     capec_entries = _extract_capec_entries(impacts)
 
@@ -80,6 +83,7 @@ def check(cna_container: dict) -> list[Finding]:
 
 
 def _description_mentions(descriptions: list[str], name: str) -> bool:
+    """Return True if any description string mentions the given name (case-insensitive)."""
     if not descriptions:
         return False
     needle = name.lower()

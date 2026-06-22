@@ -1,90 +1,149 @@
 import argparse
 import sys
 
-from core.cve_tool import run
+
+def _get_version() -> str:
+    """Return the installed package version, falling back to 'unknown'."""
+    try:
+        from importlib.metadata import PackageNotFoundError, version
+
+        try:
+            return version("cna-review")
+        except PackageNotFoundError:
+            return "unknown"
+    except ImportError:
+        return "unknown"
 
 
-def cli():
+def _build_parser() -> argparse.ArgumentParser:
+    """Build the argparse parser with review and sync subcommands."""
     parser = argparse.ArgumentParser(
         prog="cna-review",
         description="Validate a draft CVE JSON record before publication by a CNA.",
     )
     parser.add_argument(
+        "--version",
+        action="version",
+        version=f"cna-review {_get_version()}",
+    )
+
+    subparsers = parser.add_subparsers(dest="command")
+
+    # --- review ---
+    review_parser = subparsers.add_parser(
+        "review",
+        help="Review a draft CVE JSON file.",
+    )
+    review_parser.add_argument(
         "file",
-        nargs="?",
         help="Path to the draft CVE JSON file to review.",
     )
-    parser.add_argument(
-        "--sync-schemas",
-        action="store_true",
-        help="Download the latest CVE schema and tag sub-schemas from the CVEProject GitHub repo.",
-    )
-    parser.add_argument(
-        "--sync-cwe",
-        action="store_true",
-        help="Download the latest CWE catalog from MITRE.",
-    )
-    parser.add_argument(
-        "--sync-capec",
-        action="store_true",
-        help="Download the latest CAPEC catalog from MITRE.",
-    )
-    parser.add_argument(
+    review_parser.add_argument(
         "--no-llm",
         action="store_true",
         help="Skip the LLM review (deterministic checks only).",
     )
-    parser.add_argument(
-        "--verbose", "-v",
+    review_parser.add_argument(
+        "--verbose",
+        "-v",
         action="store_true",
         help="Show a progress bar with per-stage timing on stderr. "
-             "Enables INFO-level logging of each pipeline stage.",
+        "Enables INFO-level logging of each pipeline stage.",
     )
-    parser.add_argument(
+    review_parser.add_argument(
         "--debug",
         action="store_true",
         help="Print the LLM system prompt, user prompt, and raw response(s) to stderr.",
     )
-    parser.add_argument(
-        "--version",
-        action="version",
-        version="cna-review 0.1.0",
+
+    # --- sync-schemas ---
+    subparsers.add_parser(
+        "sync-schemas",
+        help="Download the latest CVE schema and tag sub-schemas from the CVEProject GitHub repo.",
     )
+
+    # --- sync-cwe ---
+    subparsers.add_parser(
+        "sync-cwe",
+        help="Download the latest CWE catalog from MITRE.",
+    )
+
+    # --- sync-capec ---
+    subparsers.add_parser(
+        "sync-capec",
+        help="Download the latest CAPEC catalog from MITRE.",
+    )
+
+    return parser
+
+
+def cli() -> None:
+    """CLI entry point for cna-review.
+
+    Supports two invocation styles:
+    1. Subcommand:  cna-review review <file> [--no-llm] [--verbose] [--debug]
+                    cna-review sync-schemas | sync-cwe | sync-capec
+    2. Legacy:      cna-review <file> [--no-llm] [--verbose] [--debug]
+                    (backward compat — file path as first positional arg)
+    """
+    parser = _build_parser()
+
+    # Backward compatibility: if the first arg is not a known subcommand and
+    # not a flag, rewrite sys.argv to use the `review` subcommand.
+    _known_commands = {"review", "sync-schemas", "sync-cwe", "sync-capec"}
+    if len(sys.argv) > 1 and sys.argv[1] not in _known_commands and not sys.argv[1].startswith("-"):
+        sys.argv.insert(1, "review")
 
     args = parser.parse_args()
 
-    if args.sync_schemas:
+    # Handle sync subcommands
+    if args.command == "sync-schemas":
         from scripts.sync_schemas import sync
+
         sync()
         return
 
-    if args.sync_cwe:
+    if args.command == "sync-cwe":
         from scripts.sync_cwe import sync
+
         sync()
         return
 
-    if args.sync_capec:
+    if args.command == "sync-capec":
         from scripts.sync_capec import sync
+
         sync()
         return
 
-    if not args.file:
-        parser.error("a file path is required unless using --sync-* flags.")
+    if args.command == "review":
+        _run_review(args.file, not args.no_llm, args.verbose, args.debug)
+        return
 
+    parser.error("a subcommand (review, sync-schemas, sync-cwe, sync-capec) is required.")
+
+
+def _run_review(file_path: str, use_llm: bool, verbose: bool, debug: bool) -> None:
+    """Execute the review pipeline and print the report.
+
+    Runs the cve_tool pipeline with a ProgressTracker, prints the markdown
+    report to stdout, optionally prints LLM debug info to stderr, and exits
+    with the report's exit code (1 if blocking, else 0).
+    """
+    from core.cve_tool import TOTAL_STAGES, run
     from core.progress import ProgressTracker
 
-    with ProgressTracker(verbose=args.verbose) as tracker:
-        report = run(args.file, use_llm=not args.no_llm, tracker=tracker)
+    with ProgressTracker(verbose=verbose, total_stages=TOTAL_STAGES) as tracker:
+        report = run(file_path, use_llm=use_llm, tracker=tracker)
 
     print(report.markdown)
 
-    if args.debug and report.debug_raw_responses is not None:
+    if debug and report.debug_raw_responses is not None:
         print("\n--- LLM DEBUG: SYSTEM PROMPT ---", file=sys.stderr)
         print(report.debug_system_prompt or "(none)", file=sys.stderr)
         print("\n--- LLM DEBUG: USER PROMPT ---", file=sys.stderr)
         print(report.debug_user_prompt or "(none)", file=sys.stderr)
         for i, raw in enumerate(report.debug_raw_responses):
-            label = "RESPONSE" if len(report.debug_raw_responses) == 1 else f"RESPONSE {i+1}"
+            label = "RESPONSE" if len(report.debug_raw_responses) == 1 else f"RESPONSE {i + 1}"
             print(f"\n--- LLM DEBUG: {label} ---", file=sys.stderr)
             print(raw, file=sys.stderr)
         print("\n--- LLM DEBUG: END ---", file=sys.stderr)

@@ -1,10 +1,10 @@
 import json
 import os
-import pytest
+from unittest.mock import MagicMock, patch
 
 from core.loader import load
-from core.llm_client import ProposedEdit
-from core.reviewed_writer import write, apply_edits, _apply_edit
+from core.models import ProposedEdit
+from core.reviewed_writer import _apply_edit, write
 
 
 def _write_fixture(tmp_path, record, name="draft.json"):
@@ -16,15 +16,27 @@ def _write_fixture(tmp_path, record, name="draft.json"):
 _BARE_CNA = {
     "providerMetadata": {"orgId": "00000000-0000-4000-8000-000000000000", "shortName": "test"},
     "descriptions": [{"lang": "en", "value": "A test description."}],
-    "affected": [{"vendor": "T", "product": "T", "versions": [{"version": "1.0", "status": "affected"}]}],
-    "problemTypes": [{"descriptions": [{"lang": "en", "description": "CWE-79", "cweId": "CWE-79", "type": "CWE"}]}],
+    "affected": [
+        {"vendor": "T", "product": "T", "versions": [{"version": "1.0", "status": "affected"}]}
+    ],
+    "problemTypes": [
+        {
+            "descriptions": [
+                {"lang": "en", "description": "CWE-79", "cweId": "CWE-79", "type": "CWE"}
+            ]
+        }
+    ],
     "references": [{"url": "https://example.com"}],
 }
 
 _ENVELOPE = {
     "dataType": "CVE_RECORD",
     "dataVersion": "5.2.0",
-    "cveMetadata": {"cveId": "CVE-2024-1", "assignerOrgId": "00000000-0000-4000-8000-000000000000", "state": "PUBLISHED"},
+    "cveMetadata": {
+        "cveId": "CVE-2024-1",
+        "assignerOrgId": "00000000-0000-4000-8000-000000000000",
+        "state": "PUBLISHED",
+    },
     "containers": {"cna": _BARE_CNA},
 }
 
@@ -91,7 +103,11 @@ def test_add_edit_append_to_array(tmp_path):
     path = _write_fixture(tmp_path, _BARE_CNA)
     loaded = load(path)
     edits = [
-        ProposedEdit(op="add", path="/references/-", value={"url": "https://example.com/patch", "tags": ["patch"]}),
+        ProposedEdit(
+            op="add",
+            path="/references/-",
+            value={"url": "https://example.com/patch", "tags": ["patch"]},
+        ),
     ]
     out_path, dropped = write(loaded, edits)
     assert out_path is not None
@@ -172,6 +188,7 @@ def test_all_edits_invalid_returns_none(tmp_path):
 # ---------------------------------------------------------------------------
 # _apply_edit branch coverage
 # ---------------------------------------------------------------------------
+
 
 class TestApplyEditReplaceOnList:
     def test_replace_valid_index(self):
@@ -299,3 +316,109 @@ class TestApplyEditJsonPointerEscapes:
         ok = _apply_edit(container, ProposedEdit(op="replace", path="/key~1name", value="new"))
         assert ok is True
         assert container["key/name"] == "new"
+
+
+# ---------------------------------------------------------------------------
+# O(N^2) -> O(N) edit replay verification — proves apply_edits does ONE deep
+# copy (not N) and applies edits cumulatively to the working copy.
+# ---------------------------------------------------------------------------
+
+
+class TestEditReplayComplexity:
+    @patch("core.reviewed_writer.copy.deepcopy")
+    def test_apply_edits_does_one_deep_copy_not_n(self, mock_deepcopy):
+        """apply_edits must call copy.deepcopy exactly ONCE per apply_edits
+        call, regardless of how many edits are proposed. The old O(N^2)
+        implementation called deepcopy N times (once per edit)."""
+        mock_deepcopy.side_effect = lambda obj: json.loads(json.dumps(obj))
+
+        path = _write_fixture(tmp_path := _make_tmp_path(), _BARE_CNA)
+        loaded = load(path)
+        edits = [
+            ProposedEdit(op="add", path="/title", value="T"),
+            ProposedEdit(op="replace", path="/descriptions/0/value", value="V"),
+            ProposedEdit(op="add", path="/solutions", value=[{"lang": "en", "value": "S"}]),
+            ProposedEdit(op="replace", path="/descriptions/0/value", value="Final"),
+        ]
+        out_path, dropped = write(loaded, edits)
+
+        assert out_path is not None
+        assert dropped == []
+        # deepcopy called once for the working copy (in apply_edits).
+        # write() calls apply_edits which does the one deep copy.
+        # The old code called it once per edit (4 times) plus once for the
+        # final replay (5 total). We assert <= 2 to allow for the optional
+        # deepcopy in load() or elsewhere, but the key invariant is: NOT N.
+        assert mock_deepcopy.call_count <= 2, (
+            f"Expected <= 2 deepcopy calls, got {mock_deepcopy.call_count} "
+            f"(old O(N^2) code would call N+1={len(edits) + 1})"
+        )
+
+    def test_cumulative_edits_applied_to_working_copy(self):
+        """Multiple edits must accumulate on the same working copy, not be
+        validated in isolation against a fresh copy each time."""
+        path = _write_fixture(_make_tmp_path(), _BARE_CNA)
+        loaded = load(path)
+        # Two edits to the same path: first sets it, second must see the
+        # first's effect when validating.
+        edits = [
+            ProposedEdit(op="add", path="/title", value="First"),
+            ProposedEdit(op="replace", path="/title", value="Second"),
+        ]
+        out_path, dropped = write(loaded, edits)
+        assert out_path is not None
+        assert dropped == []
+        with open(out_path) as f:
+            record = json.load(f)
+        assert record["title"] == "Second"
+
+
+def _make_tmp_path():
+    """Helper to create a tmp_path fixture equivalent for non-fixture callers."""
+    import tempfile
+
+    d = tempfile.mkdtemp()
+    import pathlib
+
+    return pathlib.Path(d)
+
+
+# ---------------------------------------------------------------------------
+# jsonpatch delegation verification — proves _apply_edit delegates to the
+# jsonpatch library rather than hand-rolling RFC 6901.
+# ---------------------------------------------------------------------------
+
+
+class TestJsonpatchDelegation:
+    def test_apply_edit_uses_jsonpatch(self):
+        """_apply_edit must use jsonpatch.JsonPatch under the hood."""
+        with patch("core.reviewed_writer.jsonpatch.JsonPatch") as mock_patch:
+            mock_instance = MagicMock()
+            mock_patch.return_value = mock_instance
+            mock_instance.apply.return_value = None
+
+            container = {"title": "old"}
+            result = _apply_edit(
+                container,
+                ProposedEdit(op="replace", path="/title", value="new"),
+            )
+
+            assert mock_patch.call_count == 1
+            # The call must include op, path, value
+            call_args = mock_patch.call_args
+            ops = call_args[0][0]
+            assert ops[0]["op"] == "replace"
+            assert ops[0]["path"] == "/title"
+            assert ops[0]["value"] == "new"
+            # apply must be called with in_place=True
+            mock_instance.apply.assert_called_once()
+            assert mock_instance.apply.call_args.kwargs.get("in_place") is True
+
+    def test_invalid_path_returns_false(self):
+        """jsonpatch.JsonPatchException is caught and returns False."""
+        container = {"a": 1}
+        ok = _apply_edit(
+            container,
+            ProposedEdit(op="replace", path="/nonexistent", value="x"),
+        )
+        assert ok is False  # replace on missing key -> JsonPatchConflict

@@ -1,4 +1,4 @@
-from core.finding import Finding, SEVERITY_INFO_USEFULNESS
+from core.finding import SEVERITY_INFO_USEFULNESS, Finding
 
 _REQUIRED_ROLES = {
     "finder": "whoever found/discovered the vulnerability",
@@ -7,6 +7,11 @@ _REQUIRED_ROLES = {
 
 
 def check(cna_container: dict) -> list[Finding]:
+    """Check credits[] for required roles (finder, remediation developer).
+
+    Emits a finding if no credits block exists, or if specific required
+    roles are missing from the credits[] entries.
+    """
     credits = cna_container.get("credits")
     if not credits or not isinstance(credits, list):
         return [
@@ -41,8 +46,7 @@ def check(cna_container: dict) -> list[Finding]:
                         "remediation developer when known."
                     ),
                     suggested_fix=(
-                        f"Add a credits[] entry with type='{role}' for {description}, "
-                        "if known."
+                        f"Add a credits[] entry with type='{role}' for {description}, if known."
                     ),
                 )
             )

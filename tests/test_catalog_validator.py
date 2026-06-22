@@ -1,8 +1,6 @@
-import pytest
-
-from core.llm_client import LLMReviewResult, ProposedEdit
 from core.catalog_validator import validate
-from core.finding import Finding, SEVERITY_INFO_USEFULNESS
+from core.finding import SEVERITY_INFO_USEFULNESS, Finding
+from core.models import LLMReviewResult, ProposedEdit
 
 
 def test_valid_cwe_edit_passes():
@@ -41,7 +39,10 @@ def test_valid_capec_edit_passes():
                 value={
                     "capecId": "CAPEC-66",
                     "descriptions": [
-                        {"lang": "en", "value": "SQL Injection (CAPEC-66): exploits SQL input handling."}
+                        {
+                            "lang": "en",
+                            "value": "SQL Injection (CAPEC-66): exploits SQL input handling.",
+                        }
                     ],
                 },
             )
@@ -112,14 +113,14 @@ def test_mixed_valid_invalid_edits():
 
 def test_existing_findings_preserved():
     original_finding = Finding(
-        severity=SEVERITY_INFO_USEFULNESS, category="prose",
-        field="descriptions[0].value", message="Bad prose"
+        severity=SEVERITY_INFO_USEFULNESS,
+        category="prose",
+        field="descriptions[0].value",
+        message="Bad prose",
     )
     result = LLMReviewResult(
         findings=[original_finding],
-        proposed_edits=[
-            ProposedEdit(op="add", path="/x", value="CWE-9999")
-        ],
+        proposed_edits=[ProposedEdit(op="add", path="/x", value="CWE-9999")],
     )
     validated = validate(result)
     assert len(validated.findings) == 2
@@ -136,9 +137,7 @@ def test_empty_input_returns_empty():
 def test_edit_with_none_value_passes():
     result = LLMReviewResult(
         findings=[],
-        proposed_edits=[
-            ProposedEdit(op="add", path="/title", value=None)
-        ],
+        proposed_edits=[ProposedEdit(op="add", path="/title", value=None)],
     )
     validated = validate(result)
     assert len(validated.proposed_edits) == 1
@@ -149,7 +148,9 @@ def test_multiple_invalid_cwes_in_one_edit():
     result = LLMReviewResult(
         findings=[],
         proposed_edits=[
-            ProposedEdit(op="add", path="/problemTypes/0/descriptions/0/cweId", value="CWE-9999 and CWE-8888")
+            ProposedEdit(
+                op="add", path="/problemTypes/0/descriptions/0/cweId", value="CWE-9999 and CWE-8888"
+            )
         ],
     )
     validated = validate(result)
@@ -163,9 +164,7 @@ def test_multiple_invalid_cwes_in_one_edit():
 def test_debug_fields_forwarded():
     result = LLMReviewResult(
         findings=[],
-        proposed_edits=[
-            ProposedEdit(op="add", path="/x", value="CWE-9999")
-        ],
+        proposed_edits=[ProposedEdit(op="add", path="/x", value="CWE-9999")],
         debug_system_prompt="system prompt",
         debug_user_prompt="user prompt",
         debug_raw_responses=["raw response 1", "raw response 2"],

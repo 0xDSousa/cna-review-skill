@@ -1,12 +1,16 @@
-import re
-
-from core.finding import Finding, SEVERITY_INFO_SCORECARD
 from core.catalogs import cwe_exists
-
-_CWE_PATTERN = re.compile(r"CWE-\d+", re.IGNORECASE)
+from core.finding import SEVERITY_INFO_SCORECARD, Finding
+from core.patterns import CWE_PATTERN as _CWE_PATTERN
+from core.scorecard import format_scorecard_message
 
 
 def check(cna_container: dict) -> list[Finding]:
+    """Check for CWE identifiers in problemTypes[].
+
+    Emits a scorecard finding if no CWE is found. Validates each CWE ID
+    against the catalog and flags IDs not present in the CWE catalog
+    (possibly hallucinated or deprecated).
+    """
     cwe_ids = _extract_cwe_ids(cna_container)
 
     if not cwe_ids:
@@ -15,10 +19,7 @@ def check(cna_container: dict) -> list[Finding]:
                 severity=SEVERITY_INFO_SCORECARD,
                 category="cwe",
                 field="problemTypes",
-                message=(
-                    "No CWE identifier found — costs 15 pts on cnascorecard.org "
-                    "(Root Cause Analysis category)."
-                ),
+                message=format_scorecard_message("has_cwe", "No CWE identifier found"),
                 suggested_fix=(
                     "Add a CWE identifier to problemTypes[].descriptions[].cweId "
                     "that best describes the root cause weakness."
@@ -49,6 +50,11 @@ def check(cna_container: dict) -> list[Finding]:
 
 
 def _extract_cwe_ids(cna_container: dict) -> list[tuple[str, str]]:
+    """Extract CWE IDs from problemTypes[].descriptions[].
+
+    Returns a list of (cwe_id, field_path) tuples. Checks both the
+    structured cweId field and the free-text description field.
+    """
     results: list[tuple[str, str]] = []
     problem_types = cna_container.get("problemTypes", [])
     if not isinstance(problem_types, list):

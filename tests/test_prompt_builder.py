@@ -1,12 +1,11 @@
-import json
-import pytest
-
+from core.finding import SEVERITY_BLOCKING, SEVERITY_INFO_SCORECARD, Finding
 from core.prompt_builder import build_system_prompt, build_user_prompt, get_retry_reminder
-from core.finding import Finding, SEVERITY_BLOCKING, SEVERITY_INFO_SCORECARD
 
 _SAMPLE_CNA = {
     "descriptions": [{"lang": "en", "value": "A test."}],
-    "affected": [{"vendor": "T", "product": "T", "versions": [{"version": "1.0", "status": "affected"}]}],
+    "affected": [
+        {"vendor": "T", "product": "T", "versions": [{"version": "1.0", "status": "affected"}]}
+    ],
 }
 
 
@@ -21,8 +20,12 @@ def test_system_prompt_contains_rules():
 
 def test_user_prompt_contains_cna_json():
     findings = [
-        Finding(severity=SEVERITY_BLOCKING, category="schema", field="test", message="A blocking issue"),
-        Finding(severity=SEVERITY_INFO_SCORECARD, category="cwe", field="problemTypes", message="No CWE"),
+        Finding(
+            severity=SEVERITY_BLOCKING, category="schema", field="test", message="A blocking issue"
+        ),
+        Finding(
+            severity=SEVERITY_INFO_SCORECARD, category="cwe", field="problemTypes", message="No CWE"
+        ),
     ]
     prompt = build_user_prompt(_SAMPLE_CNA, findings)
     assert "A test." in prompt

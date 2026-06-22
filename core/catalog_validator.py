@@ -1,15 +1,18 @@
-import re
-from typing import Optional
-
-from core.finding import Finding, SEVERITY_INFO_USEFULNESS
-from core.llm_client import LLMReviewResult, ProposedEdit
-from core.catalogs import cwe_exists, capec_exists, capec_lookup
-
-_CWE_PATTERN = re.compile(r"CWE-\d+", re.IGNORECASE)
-_CAPEC_PATTERN = re.compile(r"CAPEC-\d+", re.IGNORECASE)
+from core.catalogs import capec_exists, capec_lookup, cwe_exists
+from core.finding import SEVERITY_INFO_USEFULNESS, Finding
+from core.models import LLMReviewResult, ProposedEdit
+from core.patterns import CAPEC_PATTERN as _CAPEC_PATTERN
+from core.patterns import CWE_PATTERN as _CWE_PATTERN
 
 
 def validate(result: LLMReviewResult) -> LLMReviewResult:
+    """Validate LLM-proposed edits against CWE/CAPEC catalogs.
+
+    Drops edits that reference invalid CWE or CAPEC IDs, or where a CAPEC
+    proposal's description does not mention the canonical CAPEC name.
+    Returns a new LLMReviewResult with the validated edits and any extra
+    findings describing why edits were dropped.
+    """
     validated_edits: list[ProposedEdit] = []
     extra_findings: list[Finding] = []
 
@@ -87,7 +90,7 @@ def validate(result: LLMReviewResult) -> LLMReviewResult:
     )
 
 
-def _capec_description_mismatch(edit: ProposedEdit) -> Optional[tuple[str, str]]:
+def _capec_description_mismatch(edit: ProposedEdit) -> tuple[str, str] | None:
     """If edit adds/replaces an impacts[] entry carrying a capecId, verify the
     bundled descriptions[].value mentions the CAPEC's canonical name.
 

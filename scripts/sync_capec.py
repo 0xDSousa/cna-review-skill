@@ -1,8 +1,8 @@
 import json
 import os
-import xml.etree.ElementTree as ET
 
 import requests
+from defusedxml import ElementTree as ET
 
 _CAPEC_URL = "https://capec.mitre.org/data/xml/capec_latest.xml"
 _CATALOG_PATH = os.path.join(

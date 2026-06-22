@@ -1,10 +1,17 @@
 import json
 import os
-import tempfile
-import pytest
 
-from core.report import assemble, _is_fill_in_if_able
-from core.finding import Finding, SEVERITY_BLOCKING, SEVERITY_INFO_SCORECARD, SEVERITY_INFO_USEFULNESS
+from core.finding import (
+    KIND_BLOCKING,
+    KIND_FILL_IN,
+    KIND_SCORECARD,
+    KIND_USEFULNESS,
+    SEVERITY_BLOCKING,
+    SEVERITY_INFO_SCORECARD,
+    SEVERITY_INFO_USEFULNESS,
+    Finding,
+)
+from core.report import assemble
 
 
 def test_assemble_passing_report(tmp_path):
@@ -87,55 +94,117 @@ def test_llm_error_in_report(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# _is_fill_in_if_able branch coverage
+# Finding.kind drives report section routing (no string-sniffing)
 # ---------------------------------------------------------------------------
 
-class TestIsFillInIfAble:
-    def test_consider_adding_prefix(self):
-        f = Finding(
-            SEVERITY_INFO_USEFULNESS, "usefulness", "title", "Missing",
-            suggested_fix="Consider adding 'title' if information is available.",
-        )
-        assert _is_fill_in_if_able(f) is True
 
-    def test_concrete_suggested_fix(self):
-        f = Finding(
-            SEVERITY_INFO_USEFULNESS, "cwe", "problemTypes", "No CWE",
-            suggested_fix="Add CWE-79 to problemTypes[].",
-        )
-        assert _is_fill_in_if_able(f) is False
+class TestKindRouting:
+    def test_blocking_kind_routed_to_blocking_section(self, tmp_path):
+        input_path = str(tmp_path / "draft.json")
+        with open(input_path, "w") as f:
+            f.write("{}")
+        findings = [Finding(SEVERITY_BLOCKING, "schema", "refs", "missing")]
+        report = assemble(input_path, findings, None, None)
+        assert findings[0].kind == KIND_BLOCKING
+        assert "## 🔴 BLOCKING" in report.markdown
 
-    def test_is_not_populated_message_no_suggested_fix(self):
-        f = Finding(
-            SEVERITY_INFO_USEFULNESS, "usefulness", "title", "title is not populated.",
-        )
-        assert _is_fill_in_if_able(f) is True
+    def test_scorecard_kind_routed_to_scorecard_section(self, tmp_path):
+        input_path = str(tmp_path / "draft.json")
+        with open(input_path, "w") as f:
+            f.write("{}")
+        findings = [Finding(SEVERITY_INFO_SCORECARD, "cwe", "problemTypes", "No CWE")]
+        report = assemble(input_path, findings, None, None)
+        assert findings[0].kind == KIND_SCORECARD
+        assert "## 🟡 INFO-scorecard" in report.markdown
 
-    def test_is_not_populated_message_with_consider_adding(self):
-        f = Finding(
-            SEVERITY_INFO_USEFULNESS, "usefulness", "title", "title is not populated.",
-            suggested_fix="Consider adding 'title'.",
-        )
-        assert _is_fill_in_if_able(f) is True
+    def test_usefulness_kind_routed_to_usefulness_actionable(self, tmp_path):
+        input_path = str(tmp_path / "draft.json")
+        with open(input_path, "w") as f:
+            f.write("{}")
+        findings = [
+            Finding(
+                SEVERITY_INFO_USEFULNESS,
+                "prose",
+                "descriptions[0].value",
+                "Bad prose.",
+                suggested_fix="Rewrite the description.",
+            ),
+        ]
+        report = assemble(input_path, findings, None, None)
+        assert findings[0].kind == KIND_USEFULNESS
+        assert "## 🟢 INFO-usefulness" in report.markdown
+        assert "Rewrite the description." in report.markdown
+        # The "fill_in" divider must NOT appear when there are no fill_in findings
+        assert "Fields not populated" not in report.markdown
 
-    def test_is_not_populated_message_with_concrete_fix(self):
-        f = Finding(
-            SEVERITY_INFO_USEFULNESS, "usefulness", "title", "title is not populated.",
-            suggested_fix="Set title to 'SQL injection in TestApp'.",
-        )
-        assert _is_fill_in_if_able(f) is False
+    def test_fill_in_kind_routed_to_fill_in_section(self, tmp_path):
+        input_path = str(tmp_path / "draft.json")
+        with open(input_path, "w") as f:
+            f.write("{}")
+        findings = [
+            Finding(
+                SEVERITY_INFO_USEFULNESS,
+                "usefulness",
+                "title",
+                "Field 'title' is not populated.",
+                suggested_fix="Consider adding 'title' if the information is available.",
+                kind=KIND_FILL_IN,
+            ),
+        ]
+        report = assemble(input_path, findings, None, None)
+        assert findings[0].kind == KIND_FILL_IN
+        assert "## 🟢 INFO-usefulness" in report.markdown
+        assert "Fields not populated" in report.markdown
+        assert "`title`" in report.markdown
+        # The "Consider adding" suggested_fix must NOT appear in the fill_in section
+        assert "Consider adding" not in report.markdown
 
-    def test_normal_finding_not_fill_in(self):
+    def test_mixed_usefulness_and_fill_in_renders_divider(self, tmp_path):
+        input_path = str(tmp_path / "draft.json")
+        with open(input_path, "w") as f:
+            f.write("{}")
+        findings = [
+            Finding(
+                SEVERITY_INFO_USEFULNESS,
+                "prose",
+                "descriptions[0].value",
+                "Bad prose.",
+                suggested_fix="Rewrite.",
+            ),
+            Finding(
+                SEVERITY_INFO_USEFULNESS,
+                "usefulness",
+                "title",
+                "Not populated.",
+                kind=KIND_FILL_IN,
+            ),
+        ]
+        report = assemble(input_path, findings, None, None)
+        # Both sections present
+        assert "## 🟢 INFO-usefulness" in report.markdown
+        assert "Fields not populated" in report.markdown
+        # Divider between the two sub-sections
+        assert "---" in report.markdown
+
+    def test_fill_in_kind_overrides_severity_default(self, tmp_path):
+        """kind=KIND_FILL_IN wins over the severity-derived default."""
+        input_path = str(tmp_path / "draft.json")
+        with open(input_path, "w") as f:
+            f.write("{}")
         f = Finding(
-            SEVERITY_INFO_USEFULNESS, "prose", "descriptions[0].value", "Bad prose.",
-            suggested_fix="Rewrite the description.",
+            SEVERITY_INFO_USEFULNESS,
+            "usefulness",
+            "title",
+            "missing",
+            kind=KIND_FILL_IN,
         )
-        assert _is_fill_in_if_able(f) is False
+        assert f.kind == KIND_FILL_IN  # not "usefulness"
 
 
 # ---------------------------------------------------------------------------
 # Sidecar round-trip tests
 # ---------------------------------------------------------------------------
+
 
 class TestSidecarRoundTrip:
     def test_findings_contents_in_sidecar(self, tmp_path):
@@ -145,7 +214,10 @@ class TestSidecarRoundTrip:
 
         findings = [
             Finding(
-                SEVERITY_INFO_SCORECARD, "cwe", "problemTypes", "No CWE",
+                SEVERITY_INFO_SCORECARD,
+                "cwe",
+                "problemTypes",
+                "No CWE",
                 suggested_fix="Add CWE-79.",
             ),
             Finding(SEVERITY_INFO_USEFULNESS, "usefulness", "title", "Missing title"),
@@ -206,6 +278,7 @@ class TestSidecarRoundTrip:
 # ---------------------------------------------------------------------------
 # ReviewReport field defaults
 # ---------------------------------------------------------------------------
+
 
 class TestReviewReportDefaults:
     def test_debug_fields_default_to_none(self, tmp_path):

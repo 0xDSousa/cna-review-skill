@@ -1,8 +1,9 @@
-import os
 import json
+import os
+
 import pytest
 
-from core.loader import load, LoadedRecord, LoaderError
+from core.loader import LoadedRecord, LoaderError, load
 from tests.conftest import FIXTURES_DIR
 
 
@@ -100,13 +101,17 @@ def test_load_permission_denied(tmp_path):
 class TestLoadedRecordValidation:
     def test_shape_literal_enforced(self):
         from pydantic import ValidationError
+
         from core.loader import LoadedRecord
+
         with pytest.raises(ValidationError):
             LoadedRecord(cna_container={}, original_record={}, shape="wrong", file_path="x")
 
     def test_none_container_rejected(self):
         from pydantic import ValidationError
+
         from core.loader import LoadedRecord
+
         with pytest.raises(ValidationError):
             LoadedRecord(cna_container=None, original_record={}, shape="bare", file_path="x")
 

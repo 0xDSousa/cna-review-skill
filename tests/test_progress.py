@@ -1,7 +1,3 @@
-import io
-import sys
-import pytest
-
 from core.progress import ProgressTracker
 
 
@@ -83,3 +79,63 @@ def test_stage_name_tracking():
 
     names = [t[0] for t in tracker.timings]
     assert names == ["My stage", "Other stage"]
+
+
+# ---------------------------------------------------------------------------
+# Per-instance logger verification — proves ProgressTracker no longer mutates
+# the shared root 'cna-review' logger. Multiple trackers don't fight over
+# handler lists.
+# ---------------------------------------------------------------------------
+
+
+class TestPerInstanceLogger:
+    def test_log_handler_attached_to_instance_logger_not_root(self):
+        """The TqdmLogHandler must be attached to the tracker's per-instance
+        logger, not the root 'cna-review' logger."""
+        import logging
+
+        root_logger = logging.getLogger("cna-review")
+        handlers_before = list(root_logger.handlers)
+
+        with ProgressTracker(verbose=True, total_stages=1) as tracker:
+            assert tracker._log_handler is not None
+            # Per-instance logger must have the handler
+            assert tracker._log_handler in tracker._logger.handlers
+            # Root logger must NOT have the handler
+            assert tracker._log_handler not in root_logger.handlers
+
+        # After exit, root logger's handler list is unchanged
+        assert root_logger.handlers == handlers_before
+
+    def test_two_trackers_have_independent_loggers(self):
+        tracker1 = ProgressTracker(verbose=True, total_stages=1)
+        tracker2 = ProgressTracker(verbose=True, total_stages=1)
+        assert tracker1._logger is not tracker2._logger
+        assert tracker1._logger.name != tracker2._logger.name
+
+    def test_log_handler_removed_after_finish(self):
+        tracker = ProgressTracker(verbose=True, total_stages=1)
+        tracker.__enter__()
+        assert tracker._log_handler is not None
+        handler = tracker._log_handler
+        assert handler in tracker._logger.handlers
+
+        tracker.finish()
+
+        assert tracker._log_handler is None
+        assert handler not in tracker._logger.handlers
+
+    def test_non_verbose_does_not_mutate_root_logger(self):
+        """A non-verbose tracker must not change the root logger's level or
+        handlers."""
+        import logging
+
+        root_logger = logging.getLogger("cna-review")
+        level_before = root_logger.level
+        handlers_before = list(root_logger.handlers)
+
+        with ProgressTracker(verbose=False, total_stages=1):
+            pass
+
+        assert root_logger.level == level_before
+        assert root_logger.handlers == handlers_before

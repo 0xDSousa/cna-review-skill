@@ -16,12 +16,10 @@ Regression tests for the bugs found in the original cve_tool.py.
 4. jq dependency: the old code used subprocess to call jq. The new code
    uses pure Python json.
 """
-import os
-import pytest
 
-from core.schema_validator import validate, _SCHEMA_FILE
 from core.cvss_check import check as check_cvss
 from core.finding import SEVERITY_BLOCKING, SEVERITY_INFO_SCORECARD
+from core.schema_validator import _SCHEMA_FILE, validate
 
 
 def test_schema_filename_is_correct():
@@ -40,29 +38,35 @@ def test_schema_validator_does_not_silently_skip():
 def test_cvss_uses_correct_keys():
     """The CVSS check should recognize cvssV3_0, cvssV3_1, cvssV4_0 — not cvssV3/cvssV4."""
     cna_with_v3_1 = {
-        "metrics": [{
-            "cvssV3_1": {
-                "version": "3.1",
-                "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-                "baseScore": 9.8,
-                "baseSeverity": "CRITICAL"
+        "metrics": [
+            {
+                "cvssV3_1": {
+                    "version": "3.1",
+                    "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                    "baseScore": 9.8,
+                    "baseSeverity": "CRITICAL",
+                }
             }
-        }]
+        ]
     }
     findings = check_cvss(cna_with_v3_1)
-    assert findings == [], f"cvssV3_1 with vectorString should pass, got: {[f.message for f in findings]}"
+    assert findings == [], (
+        f"cvssV3_1 with vectorString should pass, got: {[f.message for f in findings]}"
+    )
 
 
 def test_cvss_wrong_key_cvssV3_flagged():
     """A record using the old wrong key 'cvssV3' (not a real schema key) should be flagged."""
     cna_with_wrong_key = {
-        "metrics": [{
-            "cvssV3": {
-                "version": "3.1",
-                "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-                "baseScore": 9.8
+        "metrics": [
+            {
+                "cvssV3": {
+                    "version": "3.1",
+                    "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                    "baseScore": 9.8,
+                }
             }
-        }]
+        ]
     }
     findings = check_cvss(cna_with_wrong_key)
     assert len(findings) == 1
@@ -72,8 +76,10 @@ def test_cvss_wrong_key_cvssV3_flagged():
 
 def test_no_jq_dependency():
     """The loader should use pure Python json, not subprocess jq."""
-    import core.loader as loader
     import inspect
+
+    import core.loader as loader
+
     source = inspect.getsource(loader)
     assert "subprocess" not in source
     assert "jq" not in source.lower()

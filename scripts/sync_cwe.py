@@ -1,10 +1,10 @@
 import io
 import json
 import os
-import xml.etree.ElementTree as ET
 import zipfile
 
 import requests
+from defusedxml import ElementTree as ET
 
 _CWE_URL = "https://cwe.mitre.org/data/xml/cwec_latest.xml.zip"
 _CATALOG_PATH = os.path.join(
@@ -23,9 +23,7 @@ def sync():
 
     try:
         with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
-            xml_filename = next(
-                (n for n in zf.namelist() if n.endswith(".xml")), None
-            )
+            xml_filename = next((n for n in zf.namelist() if n.endswith(".xml")), None)
             if xml_filename is None:
                 print("  FAIL: No XML file found in the downloaded zip.")
                 return
