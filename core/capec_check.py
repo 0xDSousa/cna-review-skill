@@ -1,34 +1,36 @@
 import re
 
 from core.finding import Finding, SEVERITY_INFO_USEFULNESS
-from core.catalogs import capec_exists
+from core.catalogs import capec_exists, capec_lookup
 
 _CAPEC_PATTERN = re.compile(r"CAPEC-\d+", re.IGNORECASE)
 
 
 def check(cna_container: dict) -> list[Finding]:
-    capec_entries = _extract_capec_entries(cna_container)
+    impacts = cna_container.get("impacts", [])
+    capec_entries = _extract_capec_entries(impacts)
 
     if not capec_entries:
         return [
             Finding(
                 severity=SEVERITY_INFO_USEFULNESS,
                 category="capec",
-                field="taxonomyMappings",
+                field="impacts",
                 message=(
-                    "No CAPEC identifiers found in taxonomyMappings. "
+                    "No CAPEC identifiers found in impacts[]. "
                     "Adding CAPEC attack patterns improves record usefulness "
                     "for defenders and threat modelers."
                 ),
                 suggested_fix=(
-                    "Add a taxonomyMappings[] entry with taxonomyName='CAPEC' "
-                    "and a taxonomyRelations[] entry for the relevant attack pattern."
+                    "Add an impacts[] entry with a capecId (format CAPEC-NNN) "
+                    "and a descriptions[] entry containing the CAPEC's name and "
+                    "description from the MITRE CAPEC catalog."
                 ),
             )
         ]
 
     findings: list[Finding] = []
-    for capec_id, field_path in capec_entries:
+    for capec_id, descriptions, field_path in capec_entries:
         normalized_id = capec_id.upper()
         if not capec_exists(normalized_id):
             findings.append(
@@ -46,32 +48,70 @@ def check(cna_container: dict) -> list[Finding]:
                     ),
                 )
             )
+            continue
+
+        # Verify the impact description actually matches the CAPEC on file.
+        # The CVE schema requires impacts[].descriptions[] to carry, at a
+        # minimum, the description given by CAPEC. If the prose does not
+        # mention the CAPEC's canonical name, the wrong CAPEC may have been
+        # picked — flag it so the analyst can correct the mapping.
+        catalog_entry = capec_lookup(normalized_id) or {}
+        catalog_name = (catalog_entry.get("name") or "").strip()
+        if catalog_name and not _description_mentions(descriptions, catalog_name):
+            findings.append(
+                Finding(
+                    severity=SEVERITY_INFO_USEFULNESS,
+                    category="capec",
+                    field=field_path,
+                    message=(
+                        f"CAPEC '{normalized_id}' ({catalog_name}) description "
+                        "does not appear in impacts[].descriptions[]. The "
+                        "impact prose may not match the chosen attack pattern."
+                    ),
+                    suggested_fix=(
+                        f"Either replace {normalized_id} with the CAPEC that "
+                        "matches the described impact, or update "
+                        f"impacts[].descriptions[] to reference '{catalog_name}' "
+                        "and summarize the CAPEC's description."
+                    ),
+                )
+            )
     return findings
 
 
-def _extract_capec_entries(cna_container: dict) -> list[tuple[str, str]]:
-    results: list[tuple[str, str]] = []
-    taxonomy_mappings = cna_container.get("taxonomyMappings", [])
-    if not isinstance(taxonomy_mappings, list):
+def _description_mentions(descriptions: list[str], name: str) -> bool:
+    if not descriptions:
+        return False
+    needle = name.lower()
+    return any(needle in str(d).lower() for d in descriptions)
+
+
+def _extract_capec_entries(impacts) -> list[tuple[str, list[str], str]]:
+    """Extract (capec_id, description_values, field_path) tuples from impacts[]."""
+    results: list[tuple[str, list[str], str]] = []
+    if not isinstance(impacts, list):
         return results
 
-    for tm_idx, tm in enumerate(taxonomy_mappings):
-        if not isinstance(tm, dict):
+    for idx, impact in enumerate(impacts):
+        if not isinstance(impact, dict):
             continue
-        if tm.get("taxonomyName") != "CAPEC":
+        capec_id = impact.get("capecId")
+        if not capec_id:
             continue
-        relations = tm.get("taxonomyRelations", [])
-        if not isinstance(relations, list):
+        match = _CAPEC_PATTERN.match(str(capec_id))
+        if not match:
             continue
-        for rel_idx, rel in enumerate(relations):
-            if not isinstance(rel, dict):
-                continue
-            taxonomy_id = rel.get("taxonomyId", "")
-            field_path = (
-                f"taxonomyMappings[{tm_idx}].taxonomyRelations[{rel_idx}].taxonomyId"
-            )
-            match = _CAPEC_PATTERN.match(str(taxonomy_id))
-            if match:
-                results.append((match.group(0), field_path))
+        field_path = f"impacts[{idx}].capecId"
+
+        description_values: list[str] = []
+        descriptions = impact.get("descriptions")
+        if isinstance(descriptions, list):
+            for d_idx, desc in enumerate(descriptions):
+                if not isinstance(desc, dict):
+                    continue
+                value = desc.get("value")
+                if isinstance(value, str) and value:
+                    description_values.append(value)
+        results.append((match.group(0), description_values, field_path))
 
     return results

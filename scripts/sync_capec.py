@@ -10,6 +10,15 @@ _CATALOG_PATH = os.path.join(
 )
 
 
+def _text_or_none(elem) -> str:
+    if elem is None:
+        return None
+    # Concatenate all text, stripping whitespace. ET.text only returns the
+    # text before the first child; use itertext() to capture mixed content.
+    parts = [t for t in elem.itertext() if t]
+    return " ".join(part.strip() for part in parts).strip() or None
+
+
 def sync():
     print("Syncing CAPEC catalog from MITRE...")
     try:
@@ -22,13 +31,22 @@ def sync():
     catalog = {}
     try:
         root = ET.fromstring(resp.content)
+        ns_uri = root.tag.split("}")[0].lstrip("{")
 
-        for tag_name in ["Attack_Pattern", "Category"]:
-            for elem in root.findall(f".//{{*}}{tag_name}"):
+        for tag_name in ("Attack_Pattern", "Category"):
+            for elem in root.findall(f".//{{{ns_uri}}}{tag_name}"):
                 capec_id = elem.get("ID")
                 name = elem.get("Name")
-                if capec_id and name:
-                    catalog[f"CAPEC-{capec_id}"] = name
+                if not capec_id or not name:
+                    continue
+                # Attack_Patterns carry <Description>; Categories carry <Summary>.
+                description = _text_or_none(elem.find(f"{{{ns_uri}}}Description"))
+                if description is None:
+                    description = _text_or_none(elem.find(f"{{{ns_uri}}}Summary"))
+                catalog[f"CAPEC-{capec_id}"] = {
+                    "name": name,
+                    "description": description or "",
+                }
     except ET.ParseError as e:
         print(f"  FAIL: XML parse error — {e}")
         return

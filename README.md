@@ -121,7 +121,7 @@ opencode, then invoke from an opencode session:
   `solutions`, `exploits`, `timeline`, `tags`, `affected.platforms`,
   `affected.repo`, `affected.programFiles`, `affected.programRoutines`,
   `affected.defaultStatus`, multi-language descriptions
-- Missing CAPEC in `taxonomyMappings`
+- Missing CAPEC in `impacts[]`
 - Missing credits for `finder` or `remediation developer` roles
 - No advisory-source reference (`vendor-advisory`, `third-party-advisory`,
   `issue-tracking`)

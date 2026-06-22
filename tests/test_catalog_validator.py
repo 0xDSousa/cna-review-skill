@@ -35,7 +35,16 @@ def test_valid_capec_edit_passes():
     result = LLMReviewResult(
         findings=[],
         proposed_edits=[
-            ProposedEdit(op="add", path="/taxonomyMappings/0/taxonomyRelations/0/taxonomyId", value="CAPEC-66")
+            ProposedEdit(
+                op="add",
+                path="/impacts/-",
+                value={
+                    "capecId": "CAPEC-66",
+                    "descriptions": [
+                        {"lang": "en", "value": "SQL Injection (CAPEC-66): exploits SQL input handling."}
+                    ],
+                },
+            )
         ],
     )
     validated = validate(result)
@@ -46,13 +55,42 @@ def test_invalid_capec_edit_dropped():
     result = LLMReviewResult(
         findings=[],
         proposed_edits=[
-            ProposedEdit(op="add", path="/taxonomyMappings/0/taxonomyRelations/0/taxonomyId", value="CAPEC-9999")
+            ProposedEdit(
+                op="add",
+                path="/impacts/-",
+                value={
+                    "capecId": "CAPEC-9999",
+                    "descriptions": [{"lang": "en", "value": "anything"}],
+                },
+            )
         ],
     )
     validated = validate(result)
     assert len(validated.proposed_edits) == 0
     assert len(validated.findings) == 1
     assert "CAPEC-9999" in validated.findings[0].message
+
+
+def test_capec_edit_with_mismatched_description_dropped():
+    """capecId is valid, but the bundled description does not mention the
+    CAPEC's canonical name — should be dropped as a likely wrong-CAPEC."""
+    result = LLMReviewResult(
+        findings=[],
+        proposed_edits=[
+            ProposedEdit(
+                op="add",
+                path="/impacts/-",
+                value={
+                    "capecId": "CAPEC-66",
+                    "descriptions": [{"lang": "en", "value": "Buffer overflow enables RCE."}],
+                },
+            )
+        ],
+    )
+    validated = validate(result)
+    assert len(validated.proposed_edits) == 0
+    assert len(validated.findings) == 1
+    assert "mismatch" in validated.findings[0].message.lower()
 
 
 def test_mixed_valid_invalid_edits():

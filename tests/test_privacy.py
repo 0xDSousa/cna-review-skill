@@ -22,7 +22,8 @@ _BASE = {
     "metrics": [{"cvssV3_1": {"version": "3.1", "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "baseScore": 9.8, "baseSeverity": "CRITICAL"}}],
     "solutions": [{"lang": "en", "value": "Upgrade."}],
     "credits": [{"lang": "en", "value": "Jane", "type": "finder"}],
-    "taxonomyMappings": [{"taxonomyName": "CAPEC", "taxonomyVersion": "3.9", "taxonomyRelations": [{"taxonomyId": "CAPEC-66", "relationshipName": "relies-on", "relationshipValue": "CVE-2024-1"}]}],
+    "taxonomyMappings": [{"taxonomyName": "ATT&CK", "taxonomyVersion": "13.1", "taxonomyRelations": [{"taxonomyId": "T1190", "relationshipName": "relies-on", "relationshipValue": "CVE-2024-1"}]}],
+    "impacts": [{"capecId": "CAPEC-66", "descriptions": [{"lang": "en", "value": "SQL Injection (CAPEC-66)."}]}],
 }
 
 
@@ -51,6 +52,7 @@ def test_keeps_vulnerability_content():
     assert "solutions" in stripped
     assert "credits" in stripped
     assert "taxonomyMappings" in stripped
+    assert "impacts" in stripped
 
 
 def test_does_not_mutate_original():

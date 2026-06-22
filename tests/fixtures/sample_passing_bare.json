@@ -80,15 +80,13 @@
             "type": "remediation developer"
         }
     ],
-    "taxonomyMappings": [
+    "impacts": [
         {
-            "taxonomyName": "CAPEC",
-            "taxonomyVersion": "3.9",
-            "taxonomyRelations": [
+            "capecId": "CAPEC-66",
+            "descriptions": [
                 {
-                    "taxonomyId": "CAPEC-66",
-                    "relationshipName": "relies-on",
-                    "relationshipValue": "CVE-2024-12345"
+                    "lang": "en",
+                    "value": "SQL Injection (CAPEC-66): This attack exploits target software that constructs SQL statements based on user input to perform unintended database actions."
                 }
             ]
         }

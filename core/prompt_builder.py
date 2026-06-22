@@ -38,8 +38,8 @@ no prose before or after the JSON object. The JSON must match this schema:
 Rules:
 - NEVER use severity "BLOCKING" — blocking issues are found by the deterministic checker.
 - Your findings must be INFO-usefulness or INFO-scorecard only.
-- For CWE proposals: suggest the most specific valid CWE (format CWE-NNNN).
-- For CAPEC proposals: suggest relevant CAPEC IDs (format CAPEC-NNN) for taxonomyMappings.
+- For CWE proposals: suggest the most specific valid CWE (format CWE-NNNN) and place it under problemTypes[].descriptions[].cweId.
+- For CAPEC proposals: CAPEC belongs under impacts[], NOT taxonomyMappings. Add an impacts[] entry with `capecId` (format CAPEC-NNN) and a `descriptions[]` entry whose `value` references the CAPEC's canonical name and summarizes the CAPEC's description from the MITRE CAPEC catalog. Edits whose description does not mention the canonical CAPEC name will be dropped.
 - For description prose: check if it follows the CNA Rules template and propose a rewrite if not.
 - For solutions: if solutions[] is missing, draft a generic solution based on affected[] data.
 - For affected[] cross-check: verify product/vendor/version in affected[] matches the description.
@@ -82,7 +82,7 @@ def build_user_prompt(
         "Do NOT repeat these deterministic findings. Focus on semantic quality:\n"
         "1. Does the description follow the CNA Rules prose template?\n"
         "2. What CWE should be assigned (if missing or could be improved)?\n"
-        "3. What CAPEC should be added (if applicable)?\n"
+        "3. What CAPEC should be added under impacts[] (if applicable)?\n"
         "4. Should a solution be drafted (if solutions[] is missing)?\n"
         "5. Does affected[] match what the description says?\n\n"
         "CNA container JSON:\n"

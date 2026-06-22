@@ -58,10 +58,18 @@ Alternative form:
 
 ## 4. CAPEC (Common Attack Pattern Enumeration and Classification)
 
-- CAPEC IDs SHOULD be placed in `taxonomyMappings[]` with `name="CAPEC"`.
-- Each entry has `taxonomyId` (format `CAPEC-NNN`), `taxonomyRelation`
-  (e.g. "relies-on", "can-also-be"), and `name` (the CAPEC name).
-- Include CAPEC wherever it meaningfully describes the attack pattern.
+- CAPEC IDs MUST be placed under `impacts[]`, **not** `taxonomyMappings[]`.
+  The `taxonomyMappings[]` block is reserved for taxonomies such as
+  ATT&CK, D3FEND, CWE, and CVSS.
+- Each `impacts[]` entry has a `capecId` (format `CAPEC-NNN`) and a
+  `descriptions[]` array. At a minimum, the description value MUST contain
+  the canonical CAPEC name (as listed in the MITRE CAPEC catalog) and a
+  summary of the CAPEC's description.
+- Include CAPEC wherever it meaningfully describes the attack pattern that
+  leads to the impact.
+- Do NOT invent CAPEC descriptions: ground the prose in the catalog entry
+  for the chosen `capecId`. A `capecId` paired with a description that does
+  not match the catalog will be flagged and the edit dropped.
 
 ## 5. CVSS (Common Vulnerability Scoring System) (§5.1.5)
 
@@ -92,7 +100,8 @@ These fields improve record usefulness for downstream consumers:
 
 - **title** — brief headline (max 256 chars).
 - **datePublic** — when the vulnerability was publicly disclosed.
-- **impacts[]** — plain-language impact descriptions beyond the CVSS number.
+- **impacts[]** — CAPEC attack-pattern entries (capecId + descriptions)
+  describing the impact beyond the CVSS number.
 - **configurations[]** — preconditions for the vulnerability to apply.
 - **exploits[]** — known weaponization/exploitation status.
 - **timeline[]** — key dates in the disclosure coordination process.

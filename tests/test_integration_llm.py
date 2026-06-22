@@ -71,17 +71,16 @@ def test_llm_proposes_hallucinated_cwe_dropped(mock_send, mock_client):
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
 def test_llm_proposes_valid_capec_applied(mock_send, mock_client):
-    """LLM proposes a valid CAPEC → edit passes catalog + schema validation → appears in reviewed.json."""
+    """LLM proposes a valid CAPEC under impacts[] → edit passes catalog + schema validation → appears in reviewed.json."""
     mock_client.return_value = MagicMock()
     mock_send.return_value = json.dumps({
         "findings": [],
         "proposed_edits": [
-            {"op": "add", "path": "/taxonomyMappings/-",
+            {"op": "add", "path": "/impacts/-",
              "value": {
-                 "taxonomyName": "CAPEC",
-                 "taxonomyVersion": "3.9",
-                 "taxonomyRelations": [
-                     {"taxonomyId": "CAPEC-100", "relationshipName": "relies-on", "relationshipValue": "CVE-2024-12345"}
+                 "capecId": "CAPEC-100",
+                 "descriptions": [
+                     {"lang": "en", "value": "Overflow Buffers (CAPEC-100): the attacker overflows a buffer to alter process state."}
                  ]
              }
             }
@@ -94,8 +93,8 @@ def test_llm_proposes_valid_capec_applied(mock_send, mock_client):
     assert report.reviewed_path is not None
     with open(report.reviewed_path) as f:
         reviewed = json.load(f)
-    capec_entries = [tm for tm in reviewed.get("taxonomyMappings", []) if tm.get("taxonomyName") == "CAPEC"]
-    assert len(capec_entries) >= 2
+    capec_ids = [imp.get("capecId") for imp in reviewed.get("impacts", [])]
+    assert "CAPEC-100" in capec_ids
 
 
 @patch("core.llm_client._create_client")

@@ -130,12 +130,9 @@ def test_cwe_check_lowercase_cwe_id_normalized():
 
 def test_capec_check_lowercase_capec_id_normalized():
     cna = {
-        "taxonomyMappings": [{
-            "taxonomyName": "CAPEC",
-            "taxonomyVersion": "3.9",
-            "taxonomyRelations": [
-                {"taxonomyId": "capec-66", "relationshipName": "relies-on", "relationshipValue": "CVE-2024-1"}
-            ]
+        "impacts": [{
+            "capecId": "capec-66",
+            "descriptions": [{"lang": "en", "value": "SQL Injection (CAPEC-66)."}],
         }]
     }
     findings = check_capec(cna)
