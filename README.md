@@ -62,9 +62,9 @@ ollama serve
 ### 3. Sync schemas and catalogs
 
 ```bash
-cna-review --sync-schemas    # CVE schema + tag/CVSS sub-schemas
-cna-review --sync-cwe        # MITRE CWE catalog (1390+ entries)
-cna-review --sync-capec      # MITRE CAPEC catalog (690+ entries)
+cna-review sync-schemas    # CVE schema + tag/CVSS sub-schemas
+cna-review sync-cwe        # MITRE CWE catalog (1390+ entries)
+cna-review sync-capec      # MITRE CAPEC catalog (690+ entries)
 ```
 
 These are on-demand only. Normal review runs use cached local copies — no
@@ -83,7 +83,34 @@ Output:
 
 Exit code: `0` = pass (no blocking issues), `1` = fail (blocking issues found).
 
-### 5. (Optional) Install the opencode skill
+### 5. Sort a draft's keys (optional)
+
+The review tool is read-only and never modifies the draft. A separate
+sorter is available for when you want two records' keys aligned side by
+side: it reorders every object's keys in place to match the CVE JSON
+schema's declared `properties` order.
+
+```bash
+cve-record-sorter path/to/draft.json
+# or equivalently:
+cna-review sort path/to/draft.json
+```
+
+Behavior:
+- Rewrites the file **in place** (atomic temp-file + replace); preserves the
+  original indent and trailing newline, so diffs show key moves only.
+- Idempotent: an already-canonical record is not rewritten (mtime preserved).
+- Only errors when the record is malformed (invalid JSON, non-object root,
+  unrecognized shape). Content-level schema violations are not errors — the
+  sorter is not a validator and sorts what it can, leaving non-dict subtrees
+  untouched.
+- Unknown keys (`x_*` extensions and others) are appended after the
+  schema-known keys: `x_*` alphabetically, then others in insertion order.
+- Arrays are traversed (each element's keys sorted) but never reordered.
+
+Exit code: `0` = sorted or already canonical, `1` = malformed.
+
+### 6. (Optional) Install the opencode skill
 
 ```bash
 ./scripts/install_skill.sh
@@ -150,9 +177,11 @@ cna-review <file>              Review a draft CVE JSON file
 cna-review --verbose <file>    Show progress bar + per-stage timing on stderr
 cna-review --no-llm <file>     Skip LLM review (deterministic only)
 cna-review --debug <file>      Print LLM system/user prompts + raw responses to stderr
-cna-review --sync-schemas      Download latest CVE schema + sub-schemas
-cna-review --sync-cwe          Download latest CWE catalog from MITRE
-cna-review --sync-capec        Download latest CAPEC catalog from MITRE
+cna-review sync-schemas        Download latest CVE schema + sub-schemas
+cna-review sync-cwe            Download latest CWE catalog from MITRE
+cna-review sync-capec          Download latest CAPEC catalog from MITRE
+cna-review sort <file>         Sort draft keys into CVE schema order (in place)
+cve-record-sorter <file>       Standalone sorter (same as `cna-review sort`)
 cna-review --version           Show version
 ```
 
@@ -215,6 +244,12 @@ The tool accepts either:
 - A **bare CNA container** (`{providerMetadata, descriptions, affected, ...}`)
 
 Autodetection is automatic.
+
+The sorter (`cve-record-sorter` / `cna-review sort`) accepts the same two
+shapes via the same autodetection and errors only on malformed input
+(invalid JSON, non-object root, unrecognized shape). A non-dict value where
+the schema expects an object is left untouched and the rest of the record
+is still sorted.
 
 ## Privacy
 

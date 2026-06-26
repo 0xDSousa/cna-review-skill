@@ -48,4 +48,32 @@ The tool prints a Markdown report to stdout and writes two sidecar files:
 - Use `--no-llm` to skip the LLM review for deterministic-only checks.
 - Private/internal metadata (providerMetadata, dateAssigned, datePublic,
   source, x_* extensions) is stripped before sending to the LLM.
-- The tool never modifies the original draft file.
+- The review tool never modifies the original draft file.
+
+## Optional: sort a record's keys first
+
+The review tool is read-only, but a separate sorter is available for when
+the analyst wants two records' keys aligned side by side. It reorders every
+object's keys in place to match the CVE JSON schema's declared `properties`
+order — opt-in, never run automatically by the review flow:
+
+```bash
+cve-record-sorter <path-to-draft-json>
+# or equivalently:
+cna-review sort <path-to-draft-json>
+```
+
+Behavior:
+- Rewrites the file **in place** (atomic temp-file + replace); preserves the
+  original indent and trailing newline so diffs show key moves only.
+- Idempotent: an already-canonical record is not rewritten.
+- Only errors when the record is malformed (invalid JSON, non-object root,
+  unrecognized shape). Content-level schema violations are not errors — the
+  sorter is not a validator and sorts what it can, leaving non-dict subtrees
+  untouched.
+- Unknown keys (`x_*` extensions and others) are appended after the
+  schema-known keys: `x_*` alphabetically, then others in insertion order.
+- Arrays are traversed (each element's keys sorted) but never reordered.
+
+Run this before `/cna-review` when comparing drafts; it is independent of
+the review pipeline and leaves `core/` untouched.

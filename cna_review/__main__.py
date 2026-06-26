@@ -74,6 +74,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Download the latest CAPEC catalog from MITRE.",
     )
 
+    # --- sort ---
+    sort_parser = subparsers.add_parser(
+        "sort",
+        help="Sort a draft CVE JSON file's keys in place to match the CVE "
+        "schema's declared property order.",
+    )
+    sort_parser.add_argument(
+        "file",
+        help="Path to the draft CVE JSON file to sort in place.",
+    )
+
     return parser
 
 
@@ -90,7 +101,7 @@ def cli() -> None:
 
     # Backward compatibility: if the first arg is not a known subcommand and
     # not a flag, rewrite sys.argv to use the `review` subcommand.
-    _known_commands = {"review", "sync-schemas", "sync-cwe", "sync-capec"}
+    _known_commands = {"review", "sync-schemas", "sync-cwe", "sync-capec", "sort"}
     if len(sys.argv) > 1 and sys.argv[1] not in _known_commands and not sys.argv[1].startswith("-"):
         sys.argv.insert(1, "review")
 
@@ -119,7 +130,11 @@ def cli() -> None:
         _run_review(args.file, not args.no_llm, args.verbose, args.debug)
         return
 
-    parser.error("a subcommand (review, sync-schemas, sync-cwe, sync-capec) is required.")
+    if args.command == "sort":
+        _run_sort(args.file)
+        return
+
+    parser.error("a subcommand (review, sync-schemas, sync-cwe, sync-capec, sort) is required.")
 
 
 def _run_review(file_path: str, use_llm: bool, verbose: bool, debug: bool) -> None:
@@ -149,6 +164,28 @@ def _run_review(file_path: str, use_llm: bool, verbose: bool, debug: bool) -> No
         print("\n--- LLM DEBUG: END ---", file=sys.stderr)
 
     sys.exit(report.exit_code)
+
+
+def _run_sort(file_path: str) -> None:
+    """Sort a draft CVE JSON file's keys in place and report the result.
+
+    Delegates to ``scripts.cve_record_sorter.sort``, prints a one-line
+    summary, and exits 0 on success (sorted or already canonical) or 1 on a
+    malformed-record error.
+    """
+    from scripts.cve_record_sorter import SorterError, sort
+
+    try:
+        result = sort(file_path)
+    except SorterError as exc:
+        print(f"{file_path}: error — {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    if result.was_written:
+        print(f"{result.path}: sorted ({result.moved_count} keys moved)")
+    else:
+        print(f"{result.path}: already in schema order")
+    sys.exit(0)
 
 
 if __name__ == "__main__":

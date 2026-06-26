@@ -33,6 +33,7 @@ test = [
 
 [project.scripts]
 cna-review = "cna_review.__main__:cli"
+cve-record-sorter = "scripts.cve_record_sorter:main"
 
 [tool.setuptools]
 packages = ["core", "cna_review", "scripts"]
