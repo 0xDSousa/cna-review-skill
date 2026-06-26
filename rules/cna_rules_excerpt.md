@@ -45,6 +45,14 @@ Alternative form:
 - VECTOR: the attack vector (e.g. "by sending a crafted HTTP request",
   "via a maliciously crafted file").
 
+A description passes this check as long as each element above is present
+in some reasonable form — exact word order, capitalization, or stylistic
+phrasing do NOT matter. Only flag the description when one of these
+elements is materially missing or contradicts `affected[]`/`metrics[]`.
+Do NOT propose a rewrite that merely paraphrases or reorders the current
+description; doing so re-triggers the same finding on the next scan. If
+all elements above are already present, emit no description finding.
+
 ## 3. CWE (Common Weakness Enumeration) Guidance (§5.1.4)
 
 - The CNA SHOULD include the most specific CWE that accurately describes the
