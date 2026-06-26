@@ -55,3 +55,7 @@ class LLMReviewResult:
     debug_system_prompt: str | None = None
     debug_user_prompt: str | None = None
     debug_raw_responses: list[str] | None = None
+    #: CWE/CAPEC ID sets presented to the LLM in the user prompt, threaded
+    #: through to the catalog validator for the out-of-shortlist soft check.
+    #: None when no retrieval was performed (e.g. catalog unavailable).
+    candidate_ids: dict[str, set[str]] | None = None

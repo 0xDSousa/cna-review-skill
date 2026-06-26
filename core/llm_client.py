@@ -6,6 +6,7 @@ from typing import Any
 from openai import APIConnectionError, APIError, APITimeoutError, OpenAI
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
+from core.catalog_retrieval import CandidateSets, candidate_id_sets, retrieve_candidates
 from core.finding import SEVERITY_INFO_USEFULNESS, Finding
 from core.models import LLMReviewResult, ProposedEdit
 from core.prompt_builder import build_system_prompt, build_user_prompt, get_retry_reminder
@@ -48,6 +49,28 @@ class LLMResponse(BaseModel):
                 f = {**f, "severity": SEVERITY_INFO_USEFULNESS}
             new_findings.append(f)
         return {**data, "findings": new_findings}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_non_conforming_schema(cls, data: Any) -> Any:
+        """Reject responses that omit both 'findings' and 'proposed_edits'.
+
+        Some models invent their own ad-hoc JSON shape (e.g. keys like
+        'cweAssignment' or 'capecAddition') instead of the required schema.
+        With both fields defaulting to empty lists, such a response would
+        silently parse as an empty result and the LLM's work would be lost.
+        Raising here routes it through the retry path so the reminder (which
+        re-states the required schema) is sent. A response that explicitly
+        provides both keys (even as empty lists) is accepted.
+        """
+        if not isinstance(data, dict):
+            return data
+        if "findings" not in data and "proposed_edits" not in data:
+            raise ValueError(
+                "LLM response omitted both 'findings' and 'proposed_edits' — "
+                "likely a non-conforming schema (invented keys)."
+            )
+        return data
 
     @field_validator("findings", mode="before")
     @classmethod
@@ -246,17 +269,34 @@ def _attempt_llm_call(
     return findings, edits, response_text
 
 
-def review(stripped_cna: dict, deterministic_findings: list[Finding]) -> LLMReviewResult:
+def review(
+    stripped_cna: dict,
+    deterministic_findings: list[Finding],
+    candidate_sets: CandidateSets | None = None,
+) -> LLMReviewResult:
     """Run the LLM review pipeline: send prompt, parse response, retry once if unparseable.
 
     Returns an LLMReviewResult with findings, proposed edits, and debug info
     (prompts and raw responses for --debug). On failure (client creation error,
     endpoint unavailable, or unparseable output after retry), returns an
     error result with a descriptive error message.
+
+    Args:
+        stripped_cna: the privacy-stripped CNA container dict.
+        deterministic_findings: findings from the deterministic checks, passed
+            so the LLM does not repeat them.
+        candidate_sets: optional CWE/CAPEC shortlists retrieved from the
+            catalogs. When None, retrieval is performed here from
+            stripped_cna. Pass an explicit value when the caller has already
+            retrieved (e.g. the pipeline's Catalog retrieval stage) to avoid
+            duplicate work.
     """
     config = _get_config()
+    if candidate_sets is None:
+        candidate_sets = retrieve_candidates(stripped_cna)
+    candidate_ids = candidate_id_sets(candidate_sets)
     system_prompt = build_system_prompt()
-    user_prompt = build_user_prompt(stripped_cna, deterministic_findings)
+    user_prompt = build_user_prompt(stripped_cna, deterministic_findings, candidate_sets)
     raw_responses: list[str] = []
 
     logger.info(
@@ -299,6 +339,7 @@ def review(stripped_cna: dict, deterministic_findings: list[Finding]) -> LLMRevi
             debug_system_prompt=system_prompt,
             debug_user_prompt=user_prompt,
             debug_raw_responses=raw_responses,
+            candidate_ids=candidate_ids,
         )
 
     if response_text is None:
@@ -308,6 +349,7 @@ def review(stripped_cna: dict, deterministic_findings: list[Finding]) -> LLMRevi
             user_prompt,
             raw_responses,
             "LLM endpoint unavailable — check that the local model server is running.",
+            candidate_ids=candidate_ids,
         )
 
     # --- Retry with reminder ---
@@ -333,6 +375,7 @@ def review(stripped_cna: dict, deterministic_findings: list[Finding]) -> LLMRevi
             debug_system_prompt=system_prompt,
             debug_user_prompt=user_prompt,
             debug_raw_responses=raw_responses,
+            candidate_ids=candidate_ids,
         )
 
     logger.error("LLM output unparseable after retry")
@@ -342,6 +385,7 @@ def review(stripped_cna: dict, deterministic_findings: list[Finding]) -> LLMRevi
         raw_responses,
         "LLM output unparseable after retry.",
         include_unparseable_finding=True,
+        candidate_ids=candidate_ids,
     )
 
 
@@ -351,6 +395,7 @@ def _build_error_result(
     raw_responses: list[str],
     error: str,
     include_unparseable_finding: bool = False,
+    candidate_ids: dict[str, set[str]] | None = None,
 ) -> LLMReviewResult:
     """Construct an LLMReviewResult for an error path.
 
@@ -374,4 +419,5 @@ def _build_error_result(
         debug_system_prompt=system_prompt,
         debug_user_prompt=user_prompt,
         debug_raw_responses=list(raw_responses),
+        candidate_ids=candidate_ids,
     )

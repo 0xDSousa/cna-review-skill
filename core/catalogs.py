@@ -76,6 +76,76 @@ class CatalogStore:
         """Return True if the CWE ID exists in the loaded CWE catalog."""
         return cwe_id in self.load_cwe_catalog()
 
+    def cwe_lookup(self, cwe_id: str) -> dict | None:
+        """Return the catalog entry for a CWE ID, normalized to a dict.
+
+        The enriched catalog stores entries as dicts with name, description,
+        extended_description, type, parents, and children. Older catalogs
+        (pre-enrichment sync) stored a bare name string; both shapes are
+        handled here so a stale catalog file does not crash callers. Missing
+        optional fields default to sensible empties ("" for strings, [] for
+        lists, "Weakness" for type).
+        """
+        entry = self.load_cwe_catalog().get(cwe_id)
+        if entry is None:
+            return None
+        if isinstance(entry, str):
+            return {
+                "name": entry,
+                "description": "",
+                "extended_description": "",
+                "type": "Weakness",
+                "parents": [],
+                "children": [],
+            }
+        if isinstance(entry, dict):
+            return {
+                "name": entry.get("name", "") or "",
+                "description": entry.get("description", "") or "",
+                "extended_description": entry.get("extended_description", "") or "",
+                "type": entry.get("type", "Weakness") or "Weakness",
+                "parents": list(entry.get("parents", []) or []),
+                "children": list(entry.get("children", []) or []),
+            }
+        return {
+            "name": str(entry),
+            "description": "",
+            "extended_description": "",
+            "type": "Weakness",
+            "parents": [],
+            "children": [],
+        }
+
+    def cwe_name(self, cwe_id: str) -> str:
+        """Return the canonical name for a CWE ID, or '' if not found."""
+        entry = self.cwe_lookup(cwe_id)
+        return entry["name"] if entry is not None else ""
+
+    def cwe_description(self, cwe_id: str) -> str:
+        """Return the concise description for a CWE ID, or '' if not found."""
+        entry = self.cwe_lookup(cwe_id)
+        return entry["description"] if entry is not None else ""
+
+    def cwe_extended_description(self, cwe_id: str) -> str:
+        """Return the extended description for a CWE ID, or '' if not found."""
+        entry = self.cwe_lookup(cwe_id)
+        return entry["extended_description"] if entry is not None else ""
+
+    def cwe_type(self, cwe_id: str) -> str:
+        """Return the entry type ('Weakness' or 'Category'), or '' if not found."""
+        entry = self.cwe_lookup(cwe_id)
+        return entry["type"] if entry is not None else ""
+
+    def cwe_children(self, cwe_id: str) -> list[str]:
+        """Return the sorted list of direct child CWE IDs, or [] if not found."""
+        entry = self.cwe_lookup(cwe_id)
+        return entry["children"] if entry is not None else []
+
+    def cwe_parents(self, cwe_id: str) -> list[str]:
+        """Return the list of direct parent CWE IDs, or [] if not found."""
+        entry = self.cwe_lookup(cwe_id)
+        return entry["parents"] if entry is not None else []
+
     def capec_exists(self, capec_id: str) -> bool:
         """Return True if the CAPEC ID exists in the loaded CAPEC catalog."""
         return capec_id in self.load_capec_catalog()
@@ -150,6 +220,41 @@ def load_capec_catalog() -> dict:
 def cwe_exists(cwe_id: str) -> bool:
     """Check if a CWE ID exists via the default CatalogStore instance."""
     return get_store().cwe_exists(cwe_id)
+
+
+def cwe_lookup(cwe_id: str) -> dict | None:
+    """Look up a CWE ID via the default CatalogStore instance."""
+    return get_store().cwe_lookup(cwe_id)
+
+
+def cwe_name(cwe_id: str) -> str:
+    """Return the canonical name for a CWE ID via the default store."""
+    return get_store().cwe_name(cwe_id)
+
+
+def cwe_description(cwe_id: str) -> str:
+    """Return the concise description for a CWE ID via the default store."""
+    return get_store().cwe_description(cwe_id)
+
+
+def cwe_extended_description(cwe_id: str) -> str:
+    """Return the extended description for a CWE ID via the default store."""
+    return get_store().cwe_extended_description(cwe_id)
+
+
+def cwe_type(cwe_id: str) -> str:
+    """Return the entry type for a CWE ID via the default store."""
+    return get_store().cwe_type(cwe_id)
+
+
+def cwe_children(cwe_id: str) -> list[str]:
+    """Return the direct child CWE IDs via the default store."""
+    return get_store().cwe_children(cwe_id)
+
+
+def cwe_parents(cwe_id: str) -> list[str]:
+    """Return the direct parent CWE IDs via the default store."""
+    return get_store().cwe_parents(cwe_id)
 
 
 def capec_exists(capec_id: str) -> bool:

@@ -57,10 +57,18 @@ all elements above are already present, emit no description finding.
 
 - The CNA SHOULD include the most specific CWE that accurately describes the
   root cause of the vulnerability.
+- The user prompt supplies a shortlist of CWE candidates retrieved from the
+  MITRE catalog by BM25 against the vulnerability title + description. When a
+  CWE is already assigned, the shortlist lists its specializations (direct
+  children) so you can suggest a more specific alternative; otherwise it
+  lists whole-catalog description matches. Choose the candidate whose
+  description most accurately and specifically matches the root cause.
 - Use the `cweId` field (format `CWE-NNNN`) within
   `problemTypes[].descriptions[]`.
-- Avoid overly generic CWEs (e.g. CWE-19 "Data Processing Errors") when a more
-  specific one applies.
+- Avoid overly generic CWEs and **Category** entries (e.g. CWE-19 "Data
+  Processing Errors") when a more specific assignable Weakness applies.
+- Prefer candidates from the shortlist; if you propose a CWE not listed,
+  justify in the finding why it fits better than every candidate.
 - Multiple CWEs are acceptable when the vulnerability spans multiple weakness
   types.
 
@@ -75,6 +83,11 @@ all elements above are already present, emit no description finding.
   summary of the CAPEC's description.
 - Include CAPEC wherever it meaningfully describes the attack pattern that
   leads to the impact.
+- The user prompt supplies a shortlist of CAPEC candidates retrieved by BM25
+  against the vulnerability title + description. Ground your choice in the
+  candidate's actual catalog description rather than guessing from the ID.
+  Prefer candidates from the shortlist; if you propose one not listed,
+  justify why it fits better.
 - Do NOT invent CAPEC descriptions: ground the prose in the catalog entry
   for the chosen `capecId`. A `capecId` paired with a description that does
   not match the catalog will be flagged and the edit dropped.

@@ -152,8 +152,8 @@ def test_pipeline_stage_count_matches_total_with_llm(mock_send, mock_client):
 
 def test_total_stages_is_derived_not_hardcoded():
     """TOTAL_STAGES must be computed from the stage structure, not a literal."""
-    # 1 (Load) + 8 deterministic checks + 3 LLM stages + 2 post stages = 14
-    assert TOTAL_STAGES == 14  # current value
+    # 1 (Load) + 8 deterministic checks + 4 LLM stages + 2 post stages = 15
+    assert TOTAL_STAGES == 15  # current value
     # But it must not be a hardcoded literal — it must equal the structural sum
     from core.checks import CHECKS
     from core.cve_tool import _LLM_STAGE_NAMES, _POST_STAGE_NAMES

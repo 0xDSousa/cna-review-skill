@@ -82,6 +82,89 @@ class TestCatalogStoreInstance:
         reset_default_store()  # cleanup
 
 
+class TestCatalogStoreCweLookup:
+    """cwe_lookup normalizes the enriched dict shape and the legacy bare-string shape."""
+
+    def test_dict_entry_rich_shape(self, tmp_path):
+        store = CatalogStore(cwe_catalog_file=str(tmp_path / "c.json"))
+        store._cwe_cache = {
+            "CWE-862": {
+                "name": "Missing Authorization",
+                "description": "No authz check.",
+                "extended_description": "Longer text.",
+                "type": "Weakness",
+                "parents": ["CWE-284"],
+                "children": ["CWE-863"],
+            }
+        }
+        result = store.cwe_lookup("CWE-862")
+        assert result == {
+            "name": "Missing Authorization",
+            "description": "No authz check.",
+            "extended_description": "Longer text.",
+            "type": "Weakness",
+            "parents": ["CWE-284"],
+            "children": ["CWE-863"],
+        }
+
+    def test_string_entry_legacy(self, tmp_path):
+        store = CatalogStore(cwe_catalog_file=str(tmp_path / "c.json"))
+        store._cwe_cache = {"CWE-79": "XSS"}
+        result = store.cwe_lookup("CWE-79")
+        assert result == {
+            "name": "XSS",
+            "description": "",
+            "extended_description": "",
+            "type": "Weakness",
+            "parents": [],
+            "children": [],
+        }
+
+    def test_missing_entry_returns_none(self, tmp_path):
+        store = CatalogStore(cwe_catalog_file=str(tmp_path / "c.json"))
+        store._cwe_cache = {}
+        assert store.cwe_lookup("CWE-999") is None
+
+    def test_cwe_accessors(self, tmp_path):
+        store = CatalogStore(cwe_catalog_file=str(tmp_path / "c.json"))
+        store._cwe_cache = {
+            "CWE-862": {
+                "name": "Missing Authorization",
+                "description": "desc",
+                "extended_description": "ext",
+                "type": "Weakness",
+                "parents": ["CWE-284"],
+                "children": ["CWE-863"],
+            }
+        }
+        assert store.cwe_name("CWE-862") == "Missing Authorization"
+        assert store.cwe_description("CWE-862") == "desc"
+        assert store.cwe_extended_description("CWE-862") == "ext"
+        assert store.cwe_type("CWE-862") == "Weakness"
+        assert store.cwe_parents("CWE-862") == ["CWE-284"]
+        assert store.cwe_children("CWE-862") == ["CWE-863"]
+
+    def test_cwe_accessors_missing_return_empty(self):
+        store = CatalogStore(cwe_catalog_file="/dev/null")
+        store._cwe_cache = {}
+        assert store.cwe_name("CWE-999") == ""
+        assert store.cwe_description("CWE-999") == ""
+        assert store.cwe_extended_description("CWE-999") == ""
+        assert store.cwe_type("CWE-999") == ""
+        assert store.cwe_parents("CWE-999") == []
+        assert store.cwe_children("CWE-999") == []
+
+    def test_cwe_partial_dict_defaults_missing_fields(self, tmp_path):
+        """A dict entry missing optional fields gets safe defaults, not KeyError."""
+        store = CatalogStore(cwe_catalog_file=str(tmp_path / "c.json"))
+        store._cwe_cache = {"CWE-79": {"name": "XSS"}}  # only name
+        result = store.cwe_lookup("CWE-79")
+        assert result["name"] == "XSS"
+        assert result["description"] == ""
+        assert result["type"] == "Weakness"
+        assert result["children"] == []
+
+
 class TestCatalogStoreCapecLookup:
     def test_dict_entry(self, tmp_path):
         store = CatalogStore(capec_catalog_file=str(tmp_path / "c.json"))

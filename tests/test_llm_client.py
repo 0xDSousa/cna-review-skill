@@ -231,9 +231,30 @@ class TestLLMResponseFilterFindings:
         assert len(r.findings) == 1
         assert r.findings[0].message == "m"
 
-    def test_missing_findings_key_defaults_empty(self):
-        r = LLMResponse.model_validate({})
+    def test_missing_both_keys_rejected_as_non_conforming(self):
+        """A response with neither 'findings' nor 'proposed_edits' is rejected.
+
+        Models that invent their own ad-hoc schema (e.g. 'cweAssignment')
+        omit both required keys. Rejecting routes them through the retry
+        path so the reminder re-states the required schema.
+        """
+        import pytest
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError, match="non-conforming schema"):
+            LLMResponse.model_validate({})
+
+    def test_empty_findings_and_edits_accepted(self):
+        """An explicit empty response (both keys present) is valid."""
+        r = LLMResponse.model_validate({"findings": [], "proposed_edits": []})
         assert r.findings == []
+        assert r.proposed_edits == []
+
+    def test_only_findings_key_accepted(self):
+        """A response with only 'findings' (no proposed_edits) is accepted."""
+        r = LLMResponse.model_validate({"findings": []})
+        assert r.findings == []
+        assert r.proposed_edits == []
 
     def test_finding_with_list_suggested_fix_coerced(self):
         r = LLMResponse.model_validate(

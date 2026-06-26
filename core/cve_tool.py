@@ -18,7 +18,12 @@ logger = logging.getLogger("cna-review")
 # entered (so the progress bar count is stable regardless of --no-llm) but
 # only do work when use_llm=True. The deterministic check stages live in
 # core.checks.CHECKS — the single source of truth for top-level checks.
-_LLM_STAGE_NAMES = ("Privacy strip", "LLM review", "Catalog validation")
+_LLM_STAGE_NAMES = (
+    "Privacy strip",
+    "Catalog retrieval",
+    "LLM review",
+    "Catalog validation",
+)
 _POST_STAGE_NAMES = ("Write reviewed", "Report assembly")
 
 # Single source of truth for ProgressTracker sizing. Derived from the
@@ -99,9 +104,22 @@ def run(
             logger.info("Stripped private fields for LLM input")
         tracker.advance()
 
-        tracker.stage(_LLM_STAGE_NAMES[1])  # LLM review
+        tracker.stage(_LLM_STAGE_NAMES[1])  # Catalog retrieval
+        candidate_sets = None
         if use_llm:
-            llm_result = llm_review(stripped, findings)
+            from core.catalog_retrieval import retrieve_candidates
+
+            candidate_sets = retrieve_candidates(stripped)
+            logger.info(
+                "Catalog retrieval: %d CWE candidates, %d CAPEC candidates",
+                len(candidate_sets.cwe),
+                len(candidate_sets.capec),
+            )
+        tracker.advance()
+
+        tracker.stage(_LLM_STAGE_NAMES[2])  # LLM review
+        if use_llm:
+            llm_result = llm_review(stripped, findings, candidate_sets)
             llm_error = llm_result.error
             debug_system_prompt = llm_result.debug_system_prompt
             debug_user_prompt = llm_result.debug_user_prompt
@@ -119,7 +137,7 @@ def run(
             logger.info("LLM review skipped")
         tracker.advance()
 
-        tracker.stage(_LLM_STAGE_NAMES[2])  # Catalog validation
+        tracker.stage(_LLM_STAGE_NAMES[3])  # Catalog validation
         if use_llm and llm_result is not None:
             llm_result = validate_catalog(llm_result)
             findings.extend(llm_result.findings)

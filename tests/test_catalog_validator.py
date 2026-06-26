@@ -183,3 +183,107 @@ def test_error_forwarded():
     )
     validated = validate(result)
     assert validated.error == "LLM endpoint unavailable"
+
+
+# --- Out-of-shortlist soft warning ---
+# These tests cover the non-blocking finding emitted when the LLM proposes a
+# CWE/CAPEC ID that was not among the candidates injected into its prompt.
+# The edit is retained (warn-but-allow).
+
+
+def test_out_of_shortlist_cwe_warns_but_keeps_edit():
+    """A valid CWE not in the shortlist is kept, with an INFO-usefulness finding."""
+    result = LLMReviewResult(
+        findings=[],
+        proposed_edits=[
+            ProposedEdit(op="add", path="/problemTypes/0/descriptions/0/cweId", value="CWE-89")
+        ],
+        candidate_ids={"cwe": {"CWE-79", "CWE-20"}, "capec": set()},
+    )
+    validated = validate(result)
+    assert len(validated.proposed_edits) == 1, "out-of-shortlist edit must be retained"
+    assert validated.proposed_edits[0].value == "CWE-89"
+    oos = [f for f in validated.findings if "not among" in f.message]
+    assert len(oos) == 1
+    assert "CWE-89" in oos[0].message
+    assert oos[0].severity == SEVERITY_INFO_USEFULNESS
+
+
+def test_in_shortlist_cwe_no_warning():
+    """A CWE that IS in the shortlist triggers no out-of-shortlist finding."""
+    result = LLMReviewResult(
+        findings=[],
+        proposed_edits=[
+            ProposedEdit(op="add", path="/problemTypes/0/descriptions/0/cweId", value="CWE-89")
+        ],
+        candidate_ids={"cwe": {"CWE-89"}, "capec": set()},
+    )
+    validated = validate(result)
+    assert len(validated.proposed_edits) == 1
+    assert not [f for f in validated.findings if "not among" in f.message]
+
+
+def test_out_of_shortlist_capec_warns_but_keeps_edit():
+    """A valid CAPEC not in the shortlist is kept, with a warning finding."""
+    result = LLMReviewResult(
+        findings=[],
+        proposed_edits=[
+            ProposedEdit(
+                op="add",
+                path="/impacts/-",
+                value={
+                    "capecId": "CAPEC-66",
+                    "descriptions": [
+                        {"lang": "en", "value": "SQL Injection (CAPEC-66): exploits SQL."}
+                    ],
+                },
+            )
+        ],
+        candidate_ids={"cwe": set(), "capec": {"CAPEC-1", "CAPEC-2"}},
+    )
+    validated = validate(result)
+    assert len(validated.proposed_edits) == 1, "out-of-shortlist edit must be retained"
+    oos = [f for f in validated.findings if "not among" in f.message]
+    assert len(oos) == 1
+    assert "CAPEC-66" in oos[0].message
+    assert oos[0].category == "capec"
+
+
+def test_no_candidate_ids_no_out_of_shortlist_check():
+    """When candidate_ids is None (no retrieval), no out-of-shortlist findings."""
+    result = LLMReviewResult(
+        findings=[],
+        proposed_edits=[
+            ProposedEdit(op="add", path="/problemTypes/0/descriptions/0/cweId", value="CWE-89")
+        ],
+    )
+    validated = validate(result)
+    assert len(validated.proposed_edits) == 1
+    assert not [f for f in validated.findings if "not among" in f.message]
+
+
+def test_out_of_shortlist_skipped_for_dropped_edits():
+    """An invalid CWE (dropped) must not also emit an out-of-shortlist finding."""
+    result = LLMReviewResult(
+        findings=[],
+        proposed_edits=[
+            ProposedEdit(op="add", path="/problemTypes/0/descriptions/0/cweId", value="CWE-9999")
+        ],
+        candidate_ids={"cwe": {"CWE-89"}, "capec": set()},
+    )
+    validated = validate(result)
+    assert len(validated.proposed_edits) == 0
+    # Only the "not found in catalog" finding, no "not among" finding.
+    assert not [f for f in validated.findings if "not among" in f.message]
+    assert [f for f in validated.findings if "not found in catalog" in f.message]
+
+
+def test_candidate_ids_forwarded_through_validate():
+    """validate preserves candidate_ids on the returned result for downstream use."""
+    result = LLMReviewResult(
+        findings=[],
+        proposed_edits=[],
+        candidate_ids={"cwe": {"CWE-89"}, "capec": {"CAPEC-66"}},
+    )
+    validated = validate(result)
+    assert validated.candidate_ids == {"cwe": {"CWE-89"}, "capec": {"CAPEC-66"}}
