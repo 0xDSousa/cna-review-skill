@@ -69,7 +69,7 @@ def test_json_sidecar_written(tmp_path):
     findings = [
         Finding(SEVERITY_INFO_SCORECARD, "cwe", "problemTypes", "No CWE"),
     ]
-    report = assemble(input_path, findings, "/path/to/reviewed.json", None)
+    assemble(input_path, findings, "/path/to/reviewed.json", None)
 
     sidecar_path = str(tmp_path / "draft.review.json")
     assert os.path.exists(sidecar_path)

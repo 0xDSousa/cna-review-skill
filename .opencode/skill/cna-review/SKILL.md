@@ -1,6 +1,8 @@
 ---
 name: cna-review
 description: Use when the user asks to review, validate, or check a draft CVE JSON record before publication. Triggers on keywords like "review CVE", "validate CVE", "check CVE draft", "cna review", or when a .json file path is mentioned in the context of CVE record quality. Runs the cna-review CLI tool against a local model to check schema compliance, CNA Rules adherence, cnascorecard.org scorecard completeness, and semantic quality.
+metadata:
+  author: Diogo Sousa
 ---
 
 # CNA Review Skill

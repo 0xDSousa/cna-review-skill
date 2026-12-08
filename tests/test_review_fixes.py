@@ -6,6 +6,8 @@ schema sort, reviewed_writer path handling, empty choices, case normalization.
 import os
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from core.capec_check import check as check_capec
 from core.cwe_check import check as check_cwe
 from core.llm_client import _get_config, _send
@@ -301,33 +303,23 @@ class TestExceptionChaining:
         """LoaderError from a missing file must chain the original exception."""
         from core.loader import LoaderError, load
 
-        try:
+        with pytest.raises(LoaderError) as exc_info:
             load("/nonexistent/file.json")
-            assert False, "Should have raised"
-        except LoaderError as e:
-            # The 'from None' explicitly suppresses the chain for FileNotFoundError
-            # (the message is user-friendly enough). Verify it doesn't crash.
-            assert "File not found" in str(e)
+        # The 'from None' explicitly suppresses the chain for FileNotFoundError
+        # (the message is user-friendly enough). Verify it doesn't crash.
+        assert "File not found" in str(exc_info.value)
 
-    def test_loader_chains_json_decode_error(self):
+    def test_loader_chains_json_decode_error(self, tmp_path):
         """LoaderError from invalid JSON must chain the original exception
         (preserves traceback for debugging)."""
-        import tempfile
-
         from core.loader import LoaderError, load
 
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
-            f.write("{ broken json")
-            f.flush()
-            try:
-                load(f.name)
-                assert False, "Should have raised"
-            except LoaderError as e:
-                assert "Invalid JSON" in str(e)
-                # The original JSONDecodeError must be in the cause chain
-                assert e.__cause__ is not None
-                assert "JSON" in type(e.__cause__).__name__
-            finally:
-                import os
+        bad_file = tmp_path / "broken.json"
+        bad_file.write_text("{ broken json", encoding="utf-8")
 
-                os.unlink(f.name)
+        with pytest.raises(LoaderError) as exc_info:
+            load(str(bad_file))
+        assert "Invalid JSON" in str(exc_info.value)
+        # The original JSONDecodeError must be in the cause chain
+        assert exc_info.value.__cause__ is not None
+        assert "JSON" in type(exc_info.value.__cause__).__name__

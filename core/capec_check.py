@@ -110,7 +110,7 @@ def _extract_capec_entries(impacts) -> list[tuple[str, list[str], str]]:
         description_values: list[str] = []
         descriptions = impact.get("descriptions")
         if isinstance(descriptions, list):
-            for d_idx, desc in enumerate(descriptions):
+            for desc in descriptions:
                 if not isinstance(desc, dict):
                     continue
                 value = desc.get("value")

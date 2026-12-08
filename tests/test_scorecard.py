@@ -20,7 +20,7 @@ class TestScorecardWeights:
         assert set(SCORECARD_WEIGHTS.keys()) == expected_keys
 
     def test_weights_are_frozen_dataclass(self):
-        for key, weight in SCORECARD_WEIGHTS.items():
+        for weight in SCORECARD_WEIGHTS.values():
             assert isinstance(weight, ScorecardWeight)
             assert weight.points > 0
             assert weight.category

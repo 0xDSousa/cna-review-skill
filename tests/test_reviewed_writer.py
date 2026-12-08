@@ -326,13 +326,13 @@ class TestApplyEditJsonPointerEscapes:
 
 class TestEditReplayComplexity:
     @patch("core.reviewed_writer.copy.deepcopy")
-    def test_apply_edits_does_one_deep_copy_not_n(self, mock_deepcopy):
+    def test_apply_edits_does_one_deep_copy_not_n(self, mock_deepcopy, tmp_path):
         """apply_edits must call copy.deepcopy exactly ONCE per apply_edits
         call, regardless of how many edits are proposed. The old O(N^2)
         implementation called deepcopy N times (once per edit)."""
         mock_deepcopy.side_effect = lambda obj: json.loads(json.dumps(obj))
 
-        path = _write_fixture(tmp_path := _make_tmp_path(), _BARE_CNA)
+        path = _write_fixture(tmp_path, _BARE_CNA)
         loaded = load(path)
         edits = [
             ProposedEdit(op="add", path="/title", value="T"),
@@ -354,10 +354,10 @@ class TestEditReplayComplexity:
             f"(old O(N^2) code would call N+1={len(edits) + 1})"
         )
 
-    def test_cumulative_edits_applied_to_working_copy(self):
+    def test_cumulative_edits_applied_to_working_copy(self, tmp_path):
         """Multiple edits must accumulate on the same working copy, not be
         validated in isolation against a fresh copy each time."""
-        path = _write_fixture(_make_tmp_path(), _BARE_CNA)
+        path = _write_fixture(tmp_path, _BARE_CNA)
         loaded = load(path)
         # Two edits to the same path: first sets it, second must see the
         # first's effect when validating.
@@ -371,16 +371,6 @@ class TestEditReplayComplexity:
         with open(out_path) as f:
             record = json.load(f)
         assert record["title"] == "Second"
-
-
-def _make_tmp_path():
-    """Helper to create a tmp_path fixture equivalent for non-fixture callers."""
-    import tempfile
-
-    d = tempfile.mkdtemp()
-    import pathlib
-
-    return pathlib.Path(d)
 
 
 # ---------------------------------------------------------------------------
@@ -398,7 +388,7 @@ class TestJsonpatchDelegation:
             mock_instance.apply.return_value = None
 
             container = {"title": "old"}
-            result = _apply_edit(
+            _apply_edit(
                 container,
                 ProposedEdit(op="replace", path="/title", value="new"),
             )

@@ -9,16 +9,10 @@ from unittest.mock import MagicMock, patch
 
 from core.cve_tool import run
 
-_FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
-
-
-def _fixture(name):
-    return os.path.join(_FIXTURES, name)
-
 
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
-def test_llm_proposes_valid_cwe_applied_to_reviewed(mock_send, mock_client):
+def test_llm_proposes_valid_cwe_applied_to_reviewed(mock_send, mock_client, copy_fixture):
     """LLM proposes a valid CWE → edit passes catalog validation → appears in reviewed.json."""
     mock_client.return_value = MagicMock()
     mock_send.return_value = json.dumps(
@@ -38,7 +32,7 @@ def test_llm_proposes_valid_cwe_applied_to_reviewed(mock_send, mock_client):
         }
     )
 
-    path = _fixture("sample_passing_bare.json")
+    path = copy_fixture("sample_passing_bare.json")
     report = run(path, use_llm=True)
 
     assert report.exit_code == 0
@@ -52,7 +46,7 @@ def test_llm_proposes_valid_cwe_applied_to_reviewed(mock_send, mock_client):
 
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
-def test_llm_proposes_hallucinated_cwe_dropped(mock_send, mock_client):
+def test_llm_proposes_hallucinated_cwe_dropped(mock_send, mock_client, copy_fixture):
     """LLM proposes CWE-9999 → catalog validation drops it → no reviewed.json written."""
     mock_client.return_value = MagicMock()
     mock_send.return_value = json.dumps(
@@ -76,7 +70,7 @@ def test_llm_proposes_hallucinated_cwe_dropped(mock_send, mock_client):
         }
     )
 
-    path = _fixture("sample_passing_bare.json")
+    path = copy_fixture("sample_passing_bare.json")
     report = run(path, use_llm=True)
 
     assert report.exit_code == 0
@@ -90,7 +84,7 @@ def test_llm_proposes_hallucinated_cwe_dropped(mock_send, mock_client):
 
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
-def test_llm_proposes_valid_capec_applied(mock_send, mock_client):
+def test_llm_proposes_valid_capec_applied(mock_send, mock_client, copy_fixture):
     """LLM proposes a valid CAPEC under impacts[] → edit passes catalog + schema validation → appears in reviewed.json."""
     mock_client.return_value = MagicMock()
     mock_send.return_value = json.dumps(
@@ -114,7 +108,7 @@ def test_llm_proposes_valid_capec_applied(mock_send, mock_client):
         }
     )
 
-    path = _fixture("sample_passing_bare.json")
+    path = copy_fixture("sample_passing_bare.json")
     report = run(path, use_llm=True)
 
     assert report.reviewed_path is not None
@@ -126,7 +120,7 @@ def test_llm_proposes_valid_capec_applied(mock_send, mock_client):
 
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
-def test_llm_proposes_solution_text_applied(mock_send, mock_client):
+def test_llm_proposes_solution_text_applied(mock_send, mock_client, copy_fixture):
     """LLM drafts a solution → edit applied → appears in reviewed.json."""
     mock_client.return_value = MagicMock()
     mock_send.return_value = json.dumps(
@@ -142,7 +136,7 @@ def test_llm_proposes_solution_text_applied(mock_send, mock_client):
         }
     )
 
-    path = _fixture("sample_passing_bare.json")
+    path = copy_fixture("sample_passing_bare.json")
     report = run(path, use_llm=True)
 
     assert report.reviewed_path is not None
@@ -153,7 +147,7 @@ def test_llm_proposes_solution_text_applied(mock_send, mock_client):
 
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
-def test_envelope_reviewed_preserves_private_metadata(mock_send, mock_client):
+def test_envelope_reviewed_preserves_private_metadata(mock_send, mock_client, copy_fixture):
     """The reviewed.json for an envelope input should preserve all private metadata from the original."""
     mock_client.return_value = MagicMock()
     mock_send.return_value = json.dumps(
@@ -169,7 +163,7 @@ def test_envelope_reviewed_preserves_private_metadata(mock_send, mock_client):
         }
     )
 
-    path = _fixture("sample_passing_envelope.json")
+    path = copy_fixture("sample_passing_envelope.json")
     report = run(path, use_llm=True)
 
     assert report.reviewed_path is not None
@@ -189,12 +183,12 @@ def test_envelope_reviewed_preserves_private_metadata(mock_send, mock_client):
 
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
-def test_privacy_strip_prevents_private_fields_reaching_llm(mock_send, mock_client):
+def test_privacy_strip_prevents_private_fields_reaching_llm(mock_send, mock_client, copy_fixture):
     """The LLM should never receive private field values (shortName, dateAssigned, etc.)."""
     mock_client.return_value = MagicMock()
     mock_send.return_value = json.dumps({"findings": [], "proposed_edits": []})
 
-    path = _fixture("sample_passing_envelope.json")
+    path = copy_fixture("sample_passing_envelope.json")
     run(path, use_llm=True)
 
     assert mock_send.call_count >= 1

@@ -144,10 +144,12 @@ opencode, then invoke from an opencode session:
 
 ### INFO-usefulness
 
-- Missing: `title`, `datePublic`, `impacts`, `configurations`, `workarounds`,
+- Missing: `title`, `impacts`, `configurations`, `workarounds`,
   `solutions`, `exploits`, `timeline`, `tags`, `affected.platforms`,
   `affected.repo`, `affected.programFiles`, `affected.programRoutines`,
   `affected.defaultStatus`, multi-language descriptions
+- Advisory hint when `datePublic` is populated (may be superseded by the
+  CVE publication date)
 - Missing CAPEC in `impacts[]`
 - Missing credits for `finder` or `remediation developer` roles
 - No advisory-source reference (`vendor-advisory`, `third-party-advisory`,
@@ -215,7 +217,7 @@ makes it safe for CI pipelines where stderr noise is undesirable.
 
 Example verbose output (end of run):
 ```
-Done:  |██████████| 14/14 [02:12<00:00]
+Done:  |██████████| 15/15 [02:12<00:00]
 
 Stage timings:
   Load                         0.00s
@@ -225,6 +227,18 @@ Stage timings:
   ...
   Total                      132.12s
 ```
+
+### Batch review
+
+To review every `CVE-*.json` draft in a directory, use `scripts/review-all.sh`:
+
+```bash
+./scripts/review-all.sh path/to/drafts/ [--no-llm]
+```
+
+Writes `<CVE-ID>.md` and `<CVE-ID>.json.review` alongside each draft, prints a
+pass/blocking/error summary, and exits non-zero if any draft has blocking
+issues or errors. Set `CNA_REVIEW` to override the `cna-review` binary path.
 
 ### Debug mode
 

@@ -5,15 +5,9 @@ from unittest.mock import MagicMock, patch
 from core.cve_tool import TOTAL_STAGES, run
 from core.progress import ProgressTracker
 
-_FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 
-
-def _fixture(name):
-    return os.path.join(_FIXTURES, name)
-
-
-def test_run_passing_record_no_llm(tmp_path):
-    path = _fixture("sample_passing_bare.json")
+def test_run_passing_record_no_llm(copy_fixture):
+    path = copy_fixture("sample_passing_bare.json")
     report = run(path, use_llm=False)
 
     assert report.exit_code == 0
@@ -22,16 +16,16 @@ def test_run_passing_record_no_llm(tmp_path):
     assert "LLM review skipped" in report.markdown
 
 
-def test_run_passing_envelope_no_llm(tmp_path):
-    path = _fixture("sample_passing_envelope.json")
+def test_run_passing_envelope_no_llm(copy_fixture):
+    path = copy_fixture("sample_passing_envelope.json")
     report = run(path, use_llm=False)
 
     assert report.exit_code == 0
     assert not report.has_blocking
 
 
-def test_run_schema_violation_blocking(tmp_path):
-    path = _fixture("schema_violation_missing_references.json")
+def test_run_schema_violation_blocking(copy_fixture):
+    path = copy_fixture("schema_violation_missing_references.json")
     report = run(path, use_llm=False)
 
     assert report.exit_code == 1
@@ -40,16 +34,16 @@ def test_run_schema_violation_blocking(tmp_path):
 
 
 def test_run_file_not_found(tmp_path):
-    report = run("/nonexistent/file.json", use_llm=False)
+    report = run(str(tmp_path / "nonexistent.json"), use_llm=False)
 
     assert report.exit_code == 1
     assert report.has_blocking
     assert "not found" in report.markdown.lower() or "File not found" in report.markdown
 
 
-def test_run_writes_review_sidecar(tmp_path):
-    path = _fixture("sample_passing_bare.json")
-    report = run(path, use_llm=False)
+def test_run_writes_review_sidecar(copy_fixture):
+    path = copy_fixture("sample_passing_bare.json")
+    run(path, use_llm=False)
 
     sidecar = path.replace(".json", ".review.json")
     assert os.path.exists(sidecar)
@@ -61,7 +55,7 @@ def test_run_writes_review_sidecar(tmp_path):
 
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
-def test_run_with_mocked_llm(mock_send, mock_client):
+def test_run_with_mocked_llm(mock_send, mock_client, copy_fixture):
     mock_client.return_value = MagicMock()
     mock_send.return_value = json.dumps(
         {
@@ -84,7 +78,7 @@ def test_run_with_mocked_llm(mock_send, mock_client):
         }
     )
 
-    path = _fixture("sample_passing_bare.json")
+    path = copy_fixture("sample_passing_bare.json")
     report = run(path, use_llm=True)
 
     assert report.exit_code == 0
@@ -95,11 +89,11 @@ def test_run_with_mocked_llm(mock_send, mock_client):
 
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
-def test_run_llm_endpoint_unavailable(mock_send, mock_client):
+def test_run_llm_endpoint_unavailable(mock_send, mock_client, copy_fixture):
     mock_client.return_value = MagicMock()
     mock_send.return_value = None
 
-    path = _fixture("sample_passing_bare.json")
+    path = copy_fixture("sample_passing_bare.json")
     report = run(path, use_llm=True)
 
     assert report.llm_error is not None
@@ -114,9 +108,9 @@ def test_run_llm_endpoint_unavailable(mock_send, mock_client):
 # ---------------------------------------------------------------------------
 
 
-def test_pipeline_stage_count_matches_total_no_llm():
+def test_pipeline_stage_count_matches_total_no_llm(copy_fixture):
     """Every stage is entered exactly once, even when LLM is skipped."""
-    path = _fixture("sample_passing_bare.json")
+    path = copy_fixture("sample_passing_bare.json")
     tracker = ProgressTracker(verbose=False, total_stages=TOTAL_STAGES)
     tracker.__enter__()
     try:
@@ -129,7 +123,7 @@ def test_pipeline_stage_count_matches_total_no_llm():
 
 @patch("core.llm_client._create_client")
 @patch("core.llm_client._send")
-def test_pipeline_stage_count_matches_total_with_llm(mock_send, mock_client):
+def test_pipeline_stage_count_matches_total_with_llm(mock_send, mock_client, copy_fixture):
     """Same stage count when LLM is used — no fake mirroring branch."""
     mock_client.return_value = MagicMock()
     mock_send.return_value = json.dumps(
@@ -139,7 +133,7 @@ def test_pipeline_stage_count_matches_total_with_llm(mock_send, mock_client):
         }
     )
 
-    path = _fixture("sample_passing_bare.json")
+    path = copy_fixture("sample_passing_bare.json")
     tracker = ProgressTracker(verbose=False, total_stages=TOTAL_STAGES)
     tracker.__enter__()
     try:
