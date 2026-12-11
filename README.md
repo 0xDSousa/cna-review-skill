@@ -1,9 +1,13 @@
-# CNA Review Skill
+<p align="center">
+  <img src="assets/banner.svg" alt="CNA Review Skill — Local-only CVE JSON 5.1 auditing pipeline for CNAs" width="100%" />
+</p>
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![CVE JSON 5.1](https://img.shields.io/badge/CVE%20JSON-5.1-0EA5E9?style=flat-square)](https://cveproject.github.io/cve-schema/)
-[![100% Local](https://img.shields.io/badge/LLM-Local%20Ollama-10B981?style=flat-square)](https://ollama.com/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square)](LICENSE)
+<p align="center">
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" /></a>
+  <a href="https://cveproject.github.io/cve-schema/"><img src="https://img.shields.io/badge/CVE%20JSON-5.1-0EA5E9?style=flat-square" alt="CVE JSON 5.1" /></a>
+  <a href="https://ollama.com/"><img src="https://img.shields.io/badge/LLM-Local%20Ollama-10B981?style=flat-square" alt="100% Local Ollama" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square" alt="MIT License" /></a>
+</p>
 
 A local skill for validating draft CVE JSON records before publication by a
 CVE Numbering Authority (CNA). Runs deterministic checks (schema validation,
