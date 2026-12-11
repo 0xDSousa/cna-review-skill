@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 240" width="860" height="240" role="img" aria-label="CNA Review Skill — Local-only CVE JSON 5.1 auditing pipeline for CNAs">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120" />
+      <stop offset="55%" stop-color="#111827" />
+      <stop offset="100%" stop-color="#092026" />
+    </linearGradient>
+    <radialGradient id="glowA" cx="18%" cy="35%" r="36%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowB" cx="85%" cy="80%" r="42%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="50%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+    <linearGradient id="titleAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="858" height="238" rx="22" fill="url(#bg)" stroke="#1E293B" stroke-width="2" />
+  <rect x="1" y="1" width="858" height="238" rx="22" fill="url(#glowA)" />
+  <rect x="1" y="1" width="858" height="238" rx="22" fill="url(#glowB)" />
+
+  <!-- Subtle corner braces accent -->
+  <g opacity="0.12" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="44" font-weight="700">
+    <text x="760" y="68">{ }</text>
+  </g>
+
+  <!-- Emblem: Halo ring + CVE JSON shield -->
+  <g transform="translate(118, 120)">
+    <circle cx="0" cy="0" r="64" fill="#0F172A" opacity="0.9" />
+    <circle cx="0" cy="0" r="60" fill="none" stroke="url(#ringGrad)" stroke-width="7" stroke-linecap="round" stroke-dasharray="312 66" transform="rotate(-18)" />
+    <circle cx="43" cy="-42" r="9" fill="#34D399" />
+    <circle cx="43" cy="-42" r="14" fill="#34D399" opacity="0.22" />
+
+    <path d="M 0 -36 L 30 -25 V 2 C 30 22 17 36 0 42 C -17 36 -30 22 -30 2 V -25 Z" fill="#0B1324" stroke="url(#ringGrad)" stroke-width="3.8" stroke-linejoin="round" />
+    <text x="0" y="9" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="24" font-weight="700" fill="#E2E8F0">{ }</text>
+  </g>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="220" y="95" font-size="50" font-weight="800" letter-spacing="-1.1" fill="#F8FAFC">
+      CNA <tspan fill="url(#titleAccent)">Review</tspan>
+    </text>
+    <text x="222" y="129" font-size="16.5" font-weight="400" fill="#94A3B8">
+      Local-only CVE JSON 5.1 auditing pipeline for CNAs — deterministic + local LLM
+    </text>
+
+    <g transform="translate(220, 152)">
+      <rect x="0" y="0" width="560" height="42" rx="21" fill="#0F172A" stroke="#1E293B" stroke-width="1.5" />
+      <circle cx="24" cy="21" r="5" fill="#34D399" />
+      <text x="42" y="26" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="500" fill="#E2E8F0">
+        $ cna-review draft.json <tspan fill="#64748B">· 0 blocking · 100% local</tspan>
+      </text>
+      <rect x="490" y="10" width="56" height="22" rx="11" fill="#10B981" opacity="0.18" />
+      <text x="518" y="25" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="0.8" fill="#34D399">PASS</text>
+    </g>
+  </g>
+</svg>
