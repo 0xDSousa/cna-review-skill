@@ -1,5 +1,10 @@
 # CNA Review Skill
 
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
+[![CVE JSON 5.1](https://img.shields.io/badge/CVE%20JSON-5.1-0EA5E9?style=flat-square)](https://cveproject.github.io/cve-schema/)
+[![100% Local](https://img.shields.io/badge/LLM-Local%20Ollama-10B981?style=flat-square)](https://ollama.com/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square)](LICENSE)
+
 A local skill for validating draft CVE JSON records before publication by a
 CVE Numbering Authority (CNA). Runs deterministic checks (schema validation,
 CNA Rules compliance, [cnascorecard.org](https://cnascorecard.org) scorecard
@@ -10,15 +15,28 @@ All processing happens locally — no draft data leaves the host. The LLM
 review uses a local model server (Ollama) and private/internal metadata is
 stripped before the record is sent to the LLM.
 
+```mermaid
+flowchart LR
+    A["Draft CVE JSON 5.1"] --> B["Deterministic Checks<br/>Schema · CNA Rules · Scorecard"]
+    B --> C["Metadata Stripper<br/>Removes private / x_* fields"]
+    C --> D["Local Ollama LLM<br/>Prose · CWE/CAPEC · Solutions"]
+    D --> E["Markdown Report<br/>+ .review.json + .reviewed.json"]
+```
+
 ## Quick start
 
-### 1. Install Python dependencies
+### 1. Clone and install Python dependencies
 
 ```bash
+git clone https://github.com/0xDSousa/cna-review-skill.git
+cd cna-review-skill
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 ```
+
+> [!TIP]
+> **Zero-GPU / CI mode:** Ollama is optional. If you only want deterministic schema validation, CNA Rules §5.1 compliance, and scorecard coverage checks (no local LLM required), skip Step 2 and run `cna-review --no-llm path/to/draft.json`.
 
 ### 2. Install and start Ollama (local model server)
 
@@ -278,3 +296,7 @@ All vulnerability content (descriptions, affected, problemTypes, references,
 metrics, solutions, credits, taxonomyMappings, etc.) is preserved for the
 LLM review. The `.reviewed.json` output re-injects the private metadata
 verbatim from the original draft.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
