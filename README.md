@@ -10,6 +10,17 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square" alt="MIT License" /></a>
 </p>
 
+<p align="center">
+  <a href="#quick-start">Quick Start</a> &bull;
+  <a href="#what-it-checks">What It Checks</a> &bull;
+  <a href="#configuration">Configuration</a> &bull;
+  <a href="#cli-flags">CLI Flags</a> &bull;
+  <a href="#privacy">Privacy</a> &bull;
+  <a href="#development">Development</a>
+</p>
+
+---
+
 A local skill for validating draft CVE JSON records before publication by a
 CVE Numbering Authority (CNA). Runs deterministic checks (schema validation,
 CNA Rules compliance, [cnascorecard.org](https://cnascorecard.org) scorecard
@@ -21,11 +32,12 @@ review uses a local model server (Ollama) and private/internal metadata is
 stripped before the record is sent to the LLM.
 
 ```mermaid
-flowchart LR
-    A["Draft CVE JSON 5.1"] --> B["Deterministic Checks<br/>Schema · CNA Rules · Scorecard"]
-    B --> C["Metadata Stripper<br/>Removes private / x_* fields"]
-    C --> D["Local Ollama LLM<br/>Prose · CWE/CAPEC · Solutions"]
-    D --> E["Markdown Report<br/>+ .review.json + .reviewed.json"]
+flowchart TD
+    A["Draft CVE JSON 5.1"] --> B["Deterministic Checks<br/>Schema · CNA Rules §5.1 · CNA Scorecard"]
+    B -->|"--no-llm (CI / zero-GPU)"| E["Markdown Report + .review.json"]
+    B -->|"default (local LLM)"| C["Privacy Metadata Stripper<br/>Removes providerMetadata, dates, source, x_*"]
+    C --> D["Local Ollama LLM Review<br/>Prose · CWE/CAPEC · Solutions · affected[] check"]
+    D --> F["Markdown Report + .review.json + .reviewed.json"]
 ```
 
 ## Quick start
@@ -301,6 +313,17 @@ All vulnerability content (descriptions, affected, problemTypes, references,
 metrics, solutions, credits, taxonomyMappings, etc.) is preserved for the
 LLM review. The `.reviewed.json` output re-injects the private metadata
 verbatim from the original draft.
+
+## Development
+
+Run the test suite (444 tests) and Ruff checks:
+
+```bash
+pip install -e ".[test]" ruff
+pytest -q
+ruff check .
+ruff format --check .
+```
 
 ## License
 
