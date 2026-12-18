@@ -344,13 +344,15 @@ class TestEditReplayComplexity:
 
         assert out_path is not None
         assert dropped == []
-        # deepcopy called once for the working copy (in apply_edits).
-        # write() calls apply_edits which does the one deep copy.
-        # The old code called it once per edit (4 times) plus once for the
-        # final replay (5 total). We assert <= 2 to allow for the optional
-        # deepcopy in load() or elsewhere, but the key invariant is: NOT N.
-        assert mock_deepcopy.call_count <= 2, (
-            f"Expected <= 2 deepcopy calls, got {mock_deepcopy.call_count} "
+        # Count deep copies of full record dicts (ignoring jsonpatch's internal
+        # O(1) deepcopy of individual scalar edit values).
+        record_copies = [
+            call
+            for call in mock_deepcopy.call_args_list
+            if isinstance(call.args[0], dict) and "descriptions" in call.args[0]
+        ]
+        assert len(record_copies) <= 2, (
+            f"Expected <= 2 full-record deepcopy calls, got {len(record_copies)} "
             f"(old O(N^2) code would call N+1={len(edits) + 1})"
         )
 

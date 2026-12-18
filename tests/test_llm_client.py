@@ -153,17 +153,19 @@ def test_review_endpoint_unavailable(mock_send, mock_client):
 
 
 def test_is_json_mode_unsupported_detects_response_format_error():
+    req = MagicMock(headers={})
     assert _is_json_mode_unsupported(
-        APIError("response_format is not supported", request=None, body=None)
+        APIError("response_format is not supported", request=req, body=None)
     )
     assert _is_json_mode_unsupported(
-        APIError("Unrecognized request argument: response_format", request=None, body=None)
+        APIError("Unrecognized request argument: response_format", request=req, body=None)
     )
 
 
 def test_is_json_mode_unsupported_does_not_match_unrelated_errors():
-    assert not _is_json_mode_unsupported(APIError("model not found", request=None, body=None))
-    assert not _is_json_mode_unsupported(APIError("connection refused", request=None, body=None))
+    req = MagicMock(headers={})
+    assert not _is_json_mode_unsupported(APIError("model not found", request=req, body=None))
+    assert not _is_json_mode_unsupported(APIError("connection refused", request=req, body=None))
 
 
 # ---------------------------------------------------------------------------

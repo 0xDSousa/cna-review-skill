@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/0xDSousa/cna-review-skill/actions/workflows/ci.yml"><img src="https://github.com/0xDSousa/cna-review-skill/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" /></a>
   <a href="https://cveproject.github.io/cve-schema/"><img src="https://img.shields.io/badge/CVE%20JSON-5.1-0EA5E9?style=flat-square" alt="CVE JSON 5.1" /></a>
   <a href="https://ollama.com/"><img src="https://img.shields.io/badge/LLM-Local%20Ollama-10B981?style=flat-square" alt="100% Local Ollama" /></a>
