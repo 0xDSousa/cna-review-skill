@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="CNA Review Skill — Local-only CVE JSON 5.1 auditing pipeline for CNAs" width="100%" />
+  <img src="assets/banner.svg" alt="CNA Review Skill: Local-only CVE JSON 5.1 auditing pipeline for CNAs" width="100%" />
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ CNA Rules compliance, [cnascorecard.org](https://cnascorecard.org) scorecard
 coverage) and an optional local LLM review (prose critique, CWE/CAPEC
 suggestions, solution drafting, affected[] cross-check).
 
-All processing happens locally — no draft data leaves the host. The LLM
+All processing happens locally; no draft data leaves the host. The LLM
 review uses a local model server (Ollama) and private/internal metadata is
 stripped before the record is sent to the LLM.
 
@@ -63,7 +63,7 @@ ollama pull qwen2.5:14b-instruct-q5_K_M
 ollama serve
 ```
 
-> **Choosing a model — use the best model your hardware can run.**
+> **Choosing a model: use the best model your hardware can run.**
 >
 > The quality of the LLM review (prose rewriting, CWE/CAPEC proposals,
 > solution drafting, affected[] cross-check) is directly tied to model size.
@@ -73,9 +73,9 @@ ollama serve
 >
 > | Model | Size | Minimum hardware | Recommendation |
 > |-------|------|-------------------|----------------|
-> | `qwen2.5:14b-instruct-q5_K_M` | ~5.5 GB | 8 GB VRAM (e.g. RTX 3060 Ti) | **Default — best balance** |
+> | `qwen2.5:14b-instruct-q5_K_M` | ~5.5 GB | 8 GB VRAM (e.g. RTX 3060 Ti) | **Default (best balance)** |
 > | `qwen2.5:32b-instruct-q5_K_M` | ~13 GB | 16 GB VRAM (e.g. RTX 4080) | Better quality if you have the VRAM |
-> | `qwen2.5:7b-instruct-q6_K` | ~6 GB | 8 GB VRAM or 16 GB RAM (CPU) | **Last resort only — see warning below** |
+> | `qwen2.5:7b-instruct-q6_K` | ~6 GB | 8 GB VRAM or 16 GB RAM (CPU) | **Last resort only (see warning below)** |
 >
 > If you have more VRAM (24 GB+, e.g. RTX 3090/4090), consider pulling a
 > larger model for higher-quality reviews:
@@ -84,7 +84,7 @@ ollama serve
 > export CNA_LLM_MODEL=qwen2.5:32b-instruct-q5_K_M
 > ```
 >
-> > **WARNING — 7B fallback model:** The 7B model (`qwen2.5:7b-instruct-q6_K`)
+> > **WARNING (7B fallback model):** The 7B model (`qwen2.5:7b-instruct-q6_K`)
 > > is provided as a last resort for constrained hardware. Testing showed it
 > > **hallucinates vendor/product names** that don't exist in the input record,
 > > **fails to propose CWE or CAPEC IDs**, and **cannot draft solution text**.
@@ -102,8 +102,8 @@ cna-review sync-cwe        # MITRE CWE catalog (1390+ entries)
 cna-review sync-capec      # MITRE CAPEC catalog (690+ entries)
 ```
 
-These are on-demand only. Normal review runs use cached local copies — no
-network required during review.
+These are on-demand only. Normal review runs use cached local copies (no
+network required during review).
 
 ### 4. Review a draft
 
@@ -113,8 +113,8 @@ cna-review path/to/draft.json
 
 Output:
 - **Markdown report** to stdout (grouped by severity)
-- **`<draft>.review.json`** — structured findings (machine-readable, for CI)
-- **`<draft>.reviewed.json`** — draft with LLM-suggested edits applied (if any)
+- **`<draft>.review.json`**: structured findings (machine-readable, for CI)
+- **`<draft>.reviewed.json`**: draft with LLM-suggested edits applied (if any)
 
 Exit code: `0` = pass (no blocking issues), `1` = fail (blocking issues found).
 
@@ -136,7 +136,7 @@ Behavior:
   original indent and trailing newline, so diffs show key moves only.
 - Idempotent: an already-canonical record is not rewritten (mtime preserved).
 - Only errors when the record is malformed (invalid JSON, non-object root,
-  unrecognized shape). Content-level schema violations are not errors — the
+  unrecognized shape). Content-level schema violations are not errors: the
   sorter is not a validator and sorts what it can, leaving non-dict subtrees
   untouched.
 - Unknown keys (`x_*` extensions and others) are appended after the
@@ -162,20 +162,20 @@ opencode, then invoke from an opencode session:
 
 ### BLOCKING (exit code 1)
 
-- **Schema violations** — validates the CNA container against the official
+- **Schema violations**: validates the CNA container against the official
   CVE JSON schema (5.x), including tag enums, CVSS vector patterns, and
   version-range `oneOf` constraints.
-- **CNA Rules §5.1 required fields** — `providerMetadata`, `descriptions`
+- **CNA Rules §5.1 required fields**: `providerMetadata`, `descriptions`
   (with English entry), `affected`, `problemTypes`, `references`.
-- **Affected quality** — at least one version with `status=affected` or a
+- **Affected quality**: at least one version with `status=affected` or a
   `defaultStatus` of `affected`.
 
 ### INFO-scorecard (cnascorecard.org impact)
 
-- **Missing CVSS v3/v4 vector** — costs 15 pts (Severity & Impact)
-- **Missing CWE** or CWE not in catalog — costs 15 pts (Root Cause Analysis)
-- **Missing CPE** — costs 10 pts (Software Identification)
-- **No patch-tagged reference** — costs 10 pts (Patch Info)
+- **Missing CVSS v3/v4 vector**: costs 15 pts (Severity & Impact)
+- **Missing CWE** or CWE not in catalog: costs 15 pts (Root Cause Analysis)
+- **Missing CPE**: costs 10 pts (Software Identification)
+- **No patch-tagged reference**: costs 10 pts (Patch Info)
 
 ### INFO-usefulness
 
@@ -242,11 +242,11 @@ cna-review --verbose path/to/draft.json 2>review-progress.log > review-report.md
 
 Pass `--verbose` (or `-v`) to enable a tqdm progress bar on stderr showing
 which pipeline stage is running and how long each stage took. This also
-enables INFO-level logging — you'll see log lines like the LLM endpoint URL,
+enables INFO-level logging, so you'll see log lines like the LLM endpoint URL,
 response size, edit validation results, and dropped-edit warnings above the
 progress bar.
 
-Without `--verbose`, the tool is completely silent on stderr — only the
+Without `--verbose`, the tool is silent on stderr; only the
 Markdown report goes to stdout, and the exit code signals pass/fail. This
 makes it safe for CI pipelines where stderr noise is undesirable.
 
