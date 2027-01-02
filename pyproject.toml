@@ -31,6 +31,12 @@ test = [
     "pytest>=7.0.0",
 ]
 
+[dependency-groups]
+dev = [
+    "pytest>=7.0.0",
+    "ruff>=0.8.0",
+]
+
 [project.scripts]
 cna-review = "cna_review.__main__:cli"
 cve-record-sorter = "scripts.cve_record_sorter:main"
